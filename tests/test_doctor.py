@@ -1,0 +1,44 @@
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+class DoctorTest(unittest.TestCase):
+    def run_doctor(self, config_text: str | None):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            subprocess.run(["git", "init", "-q", str(base / "repo")], check=True)
+            (base / "repo" / "docs").mkdir()
+            env = {"PATH": "/usr/bin:/bin", "HOME": str(base)}
+            if config_text is not None:
+                (base / "config.yaml").write_text(config_text.replace("ARCHIVE", str(base / "archive")))
+                env["QUORUM_CONFIG"] = str(base / "config.yaml")
+            return subprocess.run([sys.executable, str(ROOT / "scripts" / "doctor.py"), "--cwd", str(base / "repo")],
+                                  capture_output=True, text=True, env=env)
+
+    def test_a_minimal_valid_project_passes(self):
+        result = self.run_doctor("schema: 1\nname: acme\narchive: ARCHIVE\nowner: {language: en}\n"
+                                 "forge: {kind: github, project: acme/platform, protectedBranches: [main]}\n"
+                                 "tracker: {kind: none}\nchecks: {back: {paths: ['api/*'], test: 'true'}}\n"
+                                 "knowledge: {guides: [docs]}\nnotify: {desktop: false}\n")
+        # The forge login lives in the real HOME, which the test isolates: that line is not judged here.
+        failures = [line for line in result.stdout.splitlines() if line.startswith("✗") and "forge:" not in line]
+        self.assertEqual(failures, [], result.stdout)
+
+    def test_no_configuration_says_what_to_create(self):
+        result = self.run_doctor(None)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("projects.yaml", result.stdout)
+
+    def test_invalid_configuration_is_reported(self):
+        result = self.run_doctor("schema: 1\nname: acme\narchive: ARCHIVE\nowner: {language: en}\n"
+                                 "forge: {kind: bitbucket, project: x}\ntracker: {kind: none}\nchecks: {back: {paths: ['*']}}\n")
+        self.assertIn("does not match the schema", result.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

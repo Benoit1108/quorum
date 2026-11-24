@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""Check a quorum installation for the current directory and say exactly what to fix.
+
+  scripts/doctor.py [--cwd DIR]
+
+Changes nothing. One line per check, `ok`, `warn` or `fail`, each failure with the thing to do;
+it keeps going after a failure so the whole picture comes in one pass. Exit 1 on any failure.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import stat
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
+
+class Report:
+    def __init__(self):
+        self.failed = False
+
+    def line(self, level: str, text: str, fix: str = "") -> None:
+        mark = {"ok": "✓", "warn": "!", "fail": "✗"}[level]
+        print(f"{mark} {text}" + (f"\n    → {fix}" if fix else ""))
+        self.failed |= level == "fail"
+
+
+def check(cwd: Path, report: Report) -> None:
+    try:
+        import yaml  # noqa: F401
+        import jsonschema  # noqa: F401
+        report.line("ok", "Python dependencies: PyYAML, jsonschema")
+    except ImportError as error:
+        report.line("fail", f"Python dependency missing: {error.name}", "pip install --user pyyaml jsonschema")
+        return
+
+    from quorum_config import ConfigError, find, load
+    path = find(cwd)
+    if path is None:
+        report.line("fail", f"no configuration for {cwd}",
+                    "create .quorum/config.yaml, or map this directory in ~/.config/quorum/projects.yaml "
+                    "(from config.example.yaml), or set QUORUM_CONFIG")
+        return
+    try:
+        config = load(cwd)
+    except ConfigError as error:
+        report.line("fail", str(error))
+        return
+    report.line("ok", f"configuration: {path} (project {config.name})")
+    top = subprocess.run(["git", "-C", str(cwd), "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip()
+    repo = Path(top) if top else cwd  # knowledge and check roots are relative to the repository
+
+    result = subprocess.run([sys.executable, str(HERE / "validate-config.py"), str(path)], capture_output=True, text=True)
+    if result.returncode == 0:
+        report.line("ok", "configuration matches the schema")
+    else:
+        report.line("fail", "configuration does not match the schema", result.stdout.strip().replace("\n", "\n      "))
+
+    archive = config.archive
+    parent = archive if archive.exists() else archive.parent
+    if os.access(parent if parent.exists() else Path.home(), os.W_OK):
+        report.line("ok", f"archive: {archive}")
+    else:
+        report.line("fail", f"archive not writable: {archive}", "fix the permissions or set `archive` elsewhere")
+
+    forge = config.get("forge", {})
+    tool = {"gitlab": "glab", "github": "gh"}.get(forge.get("kind"))
+    if tool and shutil.which(tool):
+        env = {**os.environ, "GITLAB_HOST": forge["host"]} if forge.get("kind") == "gitlab" and forge.get("host") else None
+        auth = subprocess.run([tool, "auth", "status"], capture_output=True, text=True, env=env, timeout=20)
+        if auth.returncode == 0:
+            report.line("ok", f"forge: {forge['kind']} through {tool}, authenticated")
+        else:
+            report.line("fail", f"forge: {tool} is not authenticated", f"{tool} auth login")
+    elif tool:
+        report.line("fail", f"forge: {tool} not found", f"install {tool}")
+    import forge as forge_adapter
+    branches = forge_adapter.protected_branches(config.data, archive / "cache")
+    level = "warn" if branches == forge_adapter.FALLBACK and forge.get("protectedBranches", "api") == "api" else "ok"
+    report.line(level, f"protected branches: {', '.join(branches)}",
+                "the forge API did not answer: the guard falls back to main and master" if level == "warn" else "")
+
+    if config.get("tracker.kind") == "jira":
+        report.line("warn", "tracker: Jira goes through your session's Atlassian connector; it cannot be checked from here",
+                    "check that the Atlassian tools are listed in a session (/mcp)")
+
+    for zone, settings in (config.get("checks") or {}).items():
+        root = repo / settings["root"] if settings.get("root") else repo
+        for name in ("test", "integration", "lint", "format", "types"):
+            command = settings.get(name)
+            if not command:
+                continue
+            first = command.split()[0]
+            found = shutil.which(first) or (root / first).exists() or first in ("make", "cd", "docker")
+            report.line("ok" if found else "warn", f"checks.{zone}.{name}: {command}",
+                        "" if found else f"`{first}` not found from {root}")
+
+    for kind in ("guides", "rules", "decisions"):
+        for folder in config.get(f"knowledge.{kind}", []) or []:
+            target = Path(folder).expanduser() if Path(folder).expanduser().is_absolute() else repo / folder
+            report.line("ok" if target.exists() else "fail", f"knowledge.{kind}: {folder}",
+                        "" if target.exists() else "the folder does not exist")
+    if config.get("addenda"):
+        folder = Path(config.get("addenda")).expanduser()
+        target = folder if folder.is_absolute() else path.parent / folder
+        report.line("ok" if target.is_dir() else "fail", f"addenda: {target}", "" if target.is_dir() else "create it, one <role>.md per role")
+
+    notify = config.get("notify", {}) or {}
+    if notify.get("desktop", True):
+        report.line("ok" if shutil.which("notify-send") else "warn", "desktop notifications",
+                    "" if shutil.which("notify-send") else "notify-send not found: install libnotify")
+    topic = (notify.get("ntfy") or {}).get("topicFile")
+    if topic:
+        topic_path = Path(topic).expanduser()
+        if not topic_path.is_file():
+            report.line("fail", f"ntfy topic file missing: {topic_path}", "write the topic in it, chmod 600")
+        elif stat.S_IMODE(topic_path.stat().st_mode) & 0o077:
+            report.line("warn", f"ntfy topic file is readable by others: {topic_path}", f"chmod 600 {topic_path}")
+        else:
+            report.line("ok", "ntfy topic file")
+
+    if archive.is_dir():
+        from archive import Archive
+        problems = Archive(archive).validate()
+        report.line("ok" if not problems else "fail", f"archive content: {len(Archive(archive).keys())} subject(s)",
+                    "; ".join(problems[:3]))
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--cwd", default=".")
+    args = parser.parse_args()
+    report = Report()
+    check(Path(args.cwd).resolve(), report)
+    return 1 if report.failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
