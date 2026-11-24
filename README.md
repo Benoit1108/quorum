@@ -5,22 +5,136 @@ A team of Claude Code agents that carries a ticket from refinement to merge requ
 tests, the static analysis and the diff before the next step, and two human checkpoints frame the
 work (the refined ticket, then the delivery).
 
-> Status: under construction (phase 0). Nothing is usable yet. See [ROADMAP.md](ROADMAP.md).
+> Status: phases 0 to 4 of the [roadmap](ROADMAP.md) are built; the team is being proven on two real
+> projects before a first release.
 
-## How it is built
+## How it works
+
+```
+you ──▶ /quorum ACME-123 ──▶ the lead (your session)
+                               │ frames: real state, frozen base, data access, scope policy
+                               │ refine: analyst ──▶ checkpoint 1 (your go on the criteria)
+                               │ dev:    tester (red first) ──▶ backend / frontend ──▶ ux · a11y · security
+                               │ review: reviewer, two loops at most
+                               │ ship:   shipper's plan ──▶ checkpoint 2 ──▶ commits, merge request, pipeline
+                               │ rework: human review threads ──▶ fixups and draft answers
+                               ▼
+          after every role: the lead re-runs what the role claims, and records it
+```
 
 | Layer | Form | Role |
 | --- | --- | --- |
-| Orchestration | the `/quorum` command | announces the route, calls the roles, verifies their work, talks to you |
-| Roles | subagents | analyst, tester, backend, frontend, ux, a11y, security, reviewer, shipper |
-| Guards | hooks | what must never happen is blocked by code, not by a prompt |
-| Archive | local files | state, steps, journal and metrics of every ticket, validated against a schema |
-| Panel | a mod | **reads** the archive and shows it next to the chat; it drives nothing |
-| Adapters | per tool | forge (GitLab, GitHub), tracker (Jira, none), stack profiles |
-| Project pack | your files, outside this repo | configuration, knowledge (guides, rules, decisions), per-role addenda |
+| Orchestration | the `/quorum` command | phases, briefs, verification, questions, checkpoints |
+| Roles | 9 subagents | `analyst`, `tester`, `backend`, `frontend`, `ux`, `a11y`, `security`, `reviewer`, `shipper` — each ends its report with a verdict line |
+| Skills | 7 skills | `mr`, `chain`, `pipeline`, `rebase`, `review`, `rework`, `tracker` |
+| Guards | hooks | git guard, end-of-turn checks, automatic journal of the roles, notifications, rule sync |
+| Archive | local files | one directory per ticket: schema-checked state, journal, every role's report |
+| Panel | a mod | reads the archive and shows phase, roles, checks and journal beside the chat; it drives nothing |
+| Adapters | `scripts/forge_cli.py` | GitLab and GitHub behind one normalised interface that never publishes a review |
+| Project pack | your files, outside this repository | configuration, knowledge (guides, rules, decisions), per-role and per-skill addenda |
 
-This repository holds no host, no project key, no token and nobody's name. Everything that
-identifies a project lives in its pack.
+This repository holds no host, no project key, no token and nobody's name: everything that identifies
+a project lives in its pack.
+
+## Requirements
+
+- Claude Code with plugin support; the panel needs a version with mods (everything else works
+  without it).
+- Python 3.11+ with `PyYAML` and `jsonschema` (`pip install --user pyyaml jsonschema`): the
+  configuration is YAML validated by a JSON Schema.
+- `git`, and the CLI of your forge: `glab` for GitLab, `gh` for GitHub, authenticated.
+- Optional: `notify-send` for desktop notifications; `npx` and `codium`/`code` for the guides'
+  preview style.
+
+## Install
+
+```sh
+git clone https://github.com/Benoit1108/quorum.git ~/code/quorum
+claude --plugin-dir ~/code/quorum --plugin-dir ~/code/quorum/panel   # try it in one session
+```
+
+To load it in every session, add both folders to `CLAUDE_CODE_PLUGIN_DIRS` (colon-separated) in the
+`env` block of `~/.claude/settings.json`.
+
+## Configure a project
+
+quorum looks for the configuration of the directory you work in, first match wins:
+
+1. the file named by `QUORUM_CONFIG`;
+2. `.quorum/config.yaml` in the directory or a parent;
+3. `~/.config/quorum/projects.yaml`, a map `{<directory>: <config file>}` — for a pack that must
+   live outside the repository (a public repository, or one you cannot add files to).
+
+Start from [`config.example.yaml`](config.example.yaml); the schema
+[`schema/config.schema.json`](schema/config.schema.json) documents every key. Then, from the project:
+
+```sh
+python3 ~/code/quorum/scripts/doctor.py      # or /quorum-doctor in a session
+```
+
+It checks the configuration, the archive, the forge login, the commands, the knowledge folders, the
+rules and the notifications, and says exactly what to fix.
+
+A pack usually holds:
+
+| Piece | Key | What it is |
+| --- | --- | --- |
+| Configuration | — | forge, tracker, commit format, checks per zone of the code, data access, models |
+| Knowledge | `knowledge.guides`, `rules`, `decisions` | the project's guides; path-scoped rules are copied into the repository at each session start |
+| Addenda | `addenda` | `_common.md`, `<role>.md`, `<skill>.md`: the project's own rules, read first |
+| Aliases | `aliases` | an existing team's subagent types that play quorum roles while you migrate |
+
+[`knowledge/METHOD.md`](knowledge/METHOD.md) says how to write the guides; `knowledge/templates/`
+holds a module guide, a mechanism guide and a rule.
+
+## Use
+
+```
+/quorum ACME-123            run the team on a ticket
+/quorum ACME-123 rework     handle the human review of its merge request
+/quorum-panel               reopen the panel
+/quorum-doctor              check the setup
+```
+
+The skills also work on their own: open a merge request (`mr`), see the branch chain (`chain`),
+diagnose a red pipeline (`pipeline`), rebase all your branches (`rebase`), review someone else's
+merge request (`review`), handle the feedback on yours (`rework`).
+
+## What this plugin can do on your machine
+
+Read this before installing. A plugin runs with your permissions.
+
+- **Hooks run on every session** of a configured project, as Python scripts:
+  - before each shell command, `guard_git.py` reads the command and may **refuse** it (commit or push on
+    a protected branch, force push without lease, amend during a rebase, tool attribution, a role that
+    tries to commit or push); it never runs the command itself;
+  - after a shell command and around each subagent, `session.py` writes the archive
+    (`~/.local/share/quorum/<project>/`) and may send a desktop notification;
+  - at session start, it **copies** the pack's rules into the repository (`knowledge.rulesTarget`),
+    removing only the files it installed itself;
+  - at the end of a turn, `end_of_turn.py` **runs the commands of your configuration** (`checks.*`) on
+    the files you touched. Only commands you wrote in your own configuration are run.
+- **Network**: the forge CLI you configured (`glab`, `gh`) for reads, and for the writes listed below;
+  `ntfy` only if you configure a topic file. Nothing else.
+- **Writes outside your machine**, always after your explicit go in the conversation: commits and
+  pushes (by the lead, never by a role), merge request creation and retargeting, tracker comments and
+  transitions. Reviews are only ever left as **drafts** (GitLab draft notes, GitHub pending review):
+  no code path submits, approves, merges or resolves; a test fails if one appears.
+- **Secrets**: no token is read by quorum; the forge CLIs use their own login. Roles are told never to
+  read secret files or copy client data from remote environments.
+- **The panel** only reads files; it runs no process and makes no network call.
+
+## Develop
+
+```sh
+python3 -m unittest discover -s tests       # unit and end-to-end tests of scripts and hooks
+claude plugin test panel                    # the panel's tests
+python3 scripts/build-agents.py             # agents/ is built from roles/ (CI checks it)
+scripts/leak-guard.sh                       # nothing from a real project may enter the repository
+```
+
+The leak guard reads its deny-list from `~/.config/quorum/denylist` (or `QUORUM_DENYLIST` in CI), never
+from the repository. Enable the git hooks with `git config core.hooksPath .githooks`.
 
 ## License
 
