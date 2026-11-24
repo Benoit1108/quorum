@@ -74,6 +74,9 @@ class GitLabTest(unittest.TestCase):
         posts = [json.loads(stdin) for line, stdin in run.calls if "draft_notes" in line]
         self.assertEqual(posts[0], {"note": "done in abc123", "in_reply_to_discussion_id": "d1", "resolve_discussion": True})
         self.assertEqual(posts[1]["position"]["head_sha"], "h")
+        gitlab.draft(7, "on a removed line", path="a.php", line=9, side="old")
+        last = [json.loads(stdin) for line, stdin in run.calls if "draft_notes" in line][-1]
+        self.assertEqual((last["position"].get("old_line"), last["position"].get("new_line")), (9, None))
         self.assertFalse([line for line, _ in run.calls if FORBIDDEN.search(line)])
 
 
@@ -87,10 +90,14 @@ class GitHubTest(unittest.TestCase):
         self.assertFalse([line for line, _ in run.calls if FORBIDDEN.search(line)])
         self.assertFalse(any("event" in line for line, _ in run.calls), "a review with an event would be submitted")
 
-    def test_general_remark_needs_a_line_or_a_thread(self):
-        run = FakeRunner({"reviews(states:PENDING": {"data": {"repository": {"pullRequest": {"id": "PR1", "reviews": {"nodes": [{"id": "R1", "viewerDidAuthor": True, "comments": {"nodes": []}}]}}}}}})
-        with self.assertRaises(F.ForgeError):
-            F.GitHub("acme/platform", run=run).draft(3, "general")
+    def test_general_remark_goes_into_the_pending_review_body(self):
+        run = FakeRunner({"reviews(states:PENDING": {"data": {"repository": {"pullRequest": {"id": "PR1", "reviews": {"nodes": [
+                              {"id": "R1", "body": "first", "viewerDidAuthor": True, "comments": {"nodes": []}}]}}}}},
+                          "updatePullRequestReview(": {"data": {"updatePullRequestReview": {"clientMutationId": None}}}})
+        F.GitHub("acme/platform", run=run).draft(3, "general")
+        update = next(line for line, _ in run.calls if "updatePullRequestReview" in line)
+        self.assertIn("body=first\n\ngeneral", update)
+        self.assertFalse([line for line, _ in run.calls if FORBIDDEN.search(line)])
 
     def test_mrs_filter_mine(self):
         pulls = [{"number": 1, "head": {"ref": "a"}, "base": {"ref": "main"}, "title": "t", "html_url": "u", "user": {"login": "me"}, "state": "open"},

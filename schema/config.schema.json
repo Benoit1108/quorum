@@ -87,6 +87,13 @@
             }
           },
           "description": "Reviewers by area of the code."
+        },
+        "integrationBranches": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Globs of long-lived integration branches (for example develop-*): candidate bases and chain roots."
         }
       }
     },
@@ -236,7 +243,7 @@
     },
     "addenda": {
       "type": "string",
-      "description": "Directory holding <role>.md addenda, read by each role first."
+      "description": "Directory of the pack's addenda: _common.md and <role>.md read by the roles, <skill>.md (mr, chain, pipeline, rebase, review, rework, tracker) read by the skills."
     },
     "data": {
       "type": "object",
