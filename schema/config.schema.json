@@ -367,6 +367,16 @@
           }
         }
       }
+    },
+    "panel": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "pointers": {
+          "type": "string",
+          "description": "Where session pointers for the panel are written (default ~/.local/share/quorum/sessions); tests only."
+        }
+      }
     }
   }
 }

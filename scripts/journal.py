@@ -74,3 +74,11 @@ def running(archive: Archive, key: str) -> list[str]:
 
 def session_file(archive_root: Path, session_id: str) -> Path:
     return archive_root / "sessions" / session_id
+
+
+POINTERS = Path("~/.local/share/quorum/sessions").expanduser()
+
+
+def pointer_file(session_id: str, base: Path = POINTERS) -> Path:
+    """Where the panel looks: it has no YAML parser, so the hook leaves it the subject directory."""
+    return base / session_id

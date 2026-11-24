@@ -63,7 +63,8 @@ class SessionHookTest(unittest.TestCase):
         base = Path(self.tmp.name)
         self.archive_dir = base / "archive"
         self.config = base / "config.yaml"
-        self.config.write_text(f"name: acme\narchive: {self.archive_dir}\nnotify: {{desktop: false}}\n")
+        self.pointers = base / "pointers"
+        self.config.write_text(f"name: acme\narchive: {self.archive_dir}\nnotify: {{desktop: false}}\npanel: {{pointers: {self.pointers}}}\n")
         Archive(self.archive_dir).new("ACME-7", None, None, None, False)
 
     def tearDown(self):
@@ -78,6 +79,7 @@ class SessionHookTest(unittest.TestCase):
         self.run_hook({**base, "hook_event_name": "PostToolUse",
                        "tool_input": {"command": 'scripts/archive.py event ACME-7 dev lead start "dev: tester first"'}})
         self.assertEqual((self.archive_dir / "sessions" / "s1").read_text(), "ACME-7")
+        self.assertEqual((self.pointers / "s1").read_text(), str(self.archive_dir / "subjects" / "ACME-7"))
         self.run_hook({**base, "hook_event_name": "SubagentStart", "agent_type": "quorum:tester", "agent_id": "t1"})
         self.run_hook({**base, "hook_event_name": "SubagentStart", "agent_type": "general-purpose", "agent_id": "g1"})
         self.run_hook({**base, "hook_event_name": "SubagentStop", "agent_type": "quorum:tester", "agent_id": "t1",
@@ -86,6 +88,7 @@ class SessionHookTest(unittest.TestCase):
         self.assertEqual([json.loads(line)["who"] for line in lines], ["tester", "tester"])
         self.run_hook({**base, "hook_event_name": "PostToolUse", "tool_input": {"command": "scripts/archive.py close ACME-7"}})
         self.assertFalse((self.archive_dir / "sessions" / "s1").exists())
+        self.assertFalse((self.pointers / "s1").exists())
 
 
 if __name__ == "__main__":

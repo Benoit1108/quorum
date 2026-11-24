@@ -1,0 +1,6 @@
+{
+  "name": "quorum-panel",
+  "version": "0.1.0",
+  "description": "Pane beside the chat that follows the quorum ticket of the session: phase, roles, the lead's checks, journal. Reads only.",
+  "types": "./types/index.d.ts"
+}

@@ -42,11 +42,15 @@ def handle(payload: dict) -> None:
             return
         verb, rest = match.group(1), shlex.split(match.group(2), posix=True)
         key = rest[0] if rest else ""
+        pointer = journal.pointer_file(session, Path(config.get("panel.pointers", str(journal.POINTERS))).expanduser())
         if verb == "close":
             link.unlink(missing_ok=True)
+            pointer.unlink(missing_ok=True)
             return
         link.parent.mkdir(parents=True, exist_ok=True)
         link.write_text(key)
+        pointer.parent.mkdir(parents=True, exist_ok=True)
+        pointer.write_text(str(archive.dir(key)))
         if verb == "event" and len(rest) >= 5 and rest[3] in ("waiting", "blocked"):
             title = "your turn" if rest[3] == "waiting" else "blocked"
             notify.send(config.get("notify", {}), key, title, rest[4])
