@@ -16,7 +16,20 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
-ARCHIVE_CALL = re.compile(r"archive\.py\s+(?:--archive\s+\S+\s+)?(new|event|close)\s+(.+)")
+ARCHIVE_CALL = re.compile(r"(?:archive\.py|quorum-archive)\s+(?:--archive\s+\S+\s+)?(new|event|close)\s+(.+)")
+
+
+def other_call(command: str, commands: list[str]) -> tuple[str, list[str]] | None:
+    """`attach.commands` of the configuration: other commands that journal a ticket, called as
+    `<command> <KEY> ...` (an existing team's journal during a migration). `--fin`, `--close` or
+    `close` among the arguments detach the session; anything else attaches it."""
+    for name in commands:
+        match = re.search(rf"(?:^|[\s/;&|]){re.escape(name)}\s+(.+)", command)
+        if match:
+            args = shlex.split(match.group(1), posix=True)
+            verb = "close" if any(a in ("--fin", "--close", "close") for a in args[1:]) else "event"
+            return verb, args
+    return None
 
 
 def handle(payload: dict) -> None:
@@ -37,10 +50,16 @@ def handle(payload: dict) -> None:
     event = payload.get("hook_event_name")
 
     if event == "PostToolUse":
-        match = ARCHIVE_CALL.search((payload.get("tool_input") or {}).get("command", ""))
-        if not match:
-            return
-        verb, rest = match.group(1), shlex.split(match.group(2), posix=True)
+        command = (payload.get("tool_input") or {}).get("command", "")
+        match = ARCHIVE_CALL.search(command)
+        if match:
+            verb, rest = match.group(1), shlex.split(match.group(2), posix=True)
+        else:
+            other = other_call(command, config.get("attach.commands", []) or [])
+            if not other:
+                return
+            verb, rest = other
+            rest = rest[:1]  # its own arguments are not archive.py's: attach or detach only
         key = rest[0] if rest else ""
         pointer = journal.pointer_file(session, Path(config.get("panel.pointers", str(journal.POINTERS))).expanduser())
         if verb == "close":

@@ -394,6 +394,19 @@
           "shipper"
         ]
       }
+    },
+    "attach": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "commands": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Other commands, called `<command> <KEY> ...`, that attach a session to a ticket (an existing team's journal during a migration)."
+        }
+      }
     }
   }
 }

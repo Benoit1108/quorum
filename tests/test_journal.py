@@ -91,6 +91,14 @@ class SessionHookTest(unittest.TestCase):
         self.assertFalse((self.archive_dir / "sessions" / "s1").exists())
         self.assertFalse((self.pointers / "s1").exists())
 
+    def test_an_attach_command_from_the_configuration(self):
+        self.config.write_text(self.config.read_text() + "attach: {commands: [team-journal]}\n")
+        base = {"session_id": "s2", "cwd": self.tmp.name, "hook_event_name": "PostToolUse"}
+        self.run_hook({**base, "tool_input": {"command": 'team-journal ACME-7 dev lead demarre "go"'}})
+        self.assertEqual((self.archive_dir / "sessions" / "s2").read_text(), "ACME-7")
+        self.run_hook({**base, "tool_input": {"command": "team-journal ACME-7 --fin"}})
+        self.assertFalse((self.archive_dir / "sessions" / "s2").exists())
+
 
 if __name__ == "__main__":
     unittest.main()
