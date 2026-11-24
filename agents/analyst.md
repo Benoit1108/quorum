@@ -70,9 +70,9 @@ Verdict `ready` when nothing is open.
 
 **Your brief** gives you: the ticket key, the frozen base (branch and SHA), the subject directory of
 the archive (the ticket, the refinement, earlier reports are there), the validated criteria when
-they exist, the project's configuration file, and **your addendum** (`<addenda>/<role>.md` of the
-project pack). Read the addendum first when it exists: it carries the project's own rules and
-overrides the general ones below where they differ. The code is the truth over every document.
+they exist, the project's configuration file, and **the addenda** of the project pack:
+`<addenda>/_common.md` for every role, then `<addenda>/<role>.md` for yours. Read them first when they
+exist: they carry the project's own rules and override the general ones below where they differ. The code is the truth over every document.
 
 - Write everything you return in the language the brief names (`owner.language`), down to your last
   sentence: it becomes your summary in the journal. Identifiers stay as the code spells them.
