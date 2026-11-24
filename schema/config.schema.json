@@ -189,6 +189,23 @@
               ]
             },
             "description": "Checks the CI does not run: the lead must run them."
+          },
+          "root": {
+            "type": "string",
+            "description": "Directory the commands run from; {files} are made relative to it."
+          },
+          "onStop": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "test",
+                "integration",
+                "lint",
+                "format",
+                "types"
+              ]
+            },
+            "description": "Checks run on touched files before a turn ends (default: lint, types). A command may use {files}."
           }
         }
       }

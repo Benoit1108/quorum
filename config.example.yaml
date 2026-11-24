@@ -35,10 +35,12 @@ commit:
 checks:
   back:
     paths: ["api/**"]
-    test: "make -C api test"
-    integration: "make -C api test-integration"
-    lint: "make -C api lint"
-    types: "make -C api types"
+    root: api
+    test: "make test"
+    integration: "make test-integration"
+    lint: "make lint FILES='{files}'"   # {files}: touched files, relative to root
+    types: "make types"
+    onStop: [lint, types]      # run before a turn ends, on touched files
     localOnly: [integration]   # the CI skips it: the lead runs it
   front:
     paths: ["web/**"]
