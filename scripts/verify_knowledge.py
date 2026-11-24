@@ -52,7 +52,9 @@ class Checker:
         # Knowledge files by every suffix of their path: a guide may cite `modules/x.md` from anywhere.
         self.known: set[str] = set()
         for root in roots:
-            if root.is_dir():
+            if root.is_file():
+                self.known.add(root.name)
+            elif root.is_dir():
                 for f in root.rglob("*"):
                     parts = f.relative_to(root).parts
                     self.known.update("/".join(parts[i:]) for i in range(len(parts)))
@@ -124,7 +126,8 @@ def main(argv: list[str]) -> int:
         path = Path(p).expanduser()
         return path if path.is_absolute() else repo / path
     roots = [folder(p) for kind in ("guides", "rules", "decisions") for p in (config.get(f"knowledge.{kind}", []) or [])]
-    guides = [Path(g) for g in args.guides] or sorted(p for root in roots if root.is_dir() for p in root.rglob("*.md"))
+    guides = [Path(g) for g in args.guides] or sorted(
+        {p for root in roots for p in ([root] if root.is_file() else root.rglob("*.md") if root.is_dir() else [])})
     checker = Checker(repo, ref, roots, verify)
     total = bad = 0
     for guide in guides:

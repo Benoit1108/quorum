@@ -103,6 +103,9 @@ user, and work around it (yourself or with another role) only with their agreeme
 - **Frozen base**: fetch, then record the base SHA (`archive.py set … --base-sha`); it is what the
   roles receive. Record the ticket description's digest (`archive.py digest` then `set --digest`):
   a changed ticket during development will show.
+- **Branching** (`workflow.branching`): `trunk` means the project commits on its default branch — no
+  feature branch, no merge request; checkpoint 2 then approves the commits and the push, and the `mr`
+  skill is skipped. Otherwise:
 - If the branch does not exist, propose its name and base; create it only after agreement. For a
   support ticket, the name depends on the cause: the analyst runs first, on the base, without branch.
 - **Data**: which environment to read (`data.environments`): `allowed` ones need nothing more, `ask`

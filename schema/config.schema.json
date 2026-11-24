@@ -73,8 +73,7 @@
               "type": "array",
               "items": {
                 "type": "string"
-              },
-              "minItems": 1
+              }
             }
           ]
         },
@@ -448,6 +447,20 @@
             "type": "string"
           },
           "description": "Other commands, called `<command> <KEY> ...`, that attach a session to a ticket (an existing team's journal during a migration)."
+        }
+      }
+    },
+    "workflow": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "branching": {
+          "enum": [
+            "feature-branches",
+            "trunk"
+          ],
+          "default": "feature-branches",
+          "description": "trunk: commits go to the default branch, no merge request; checkpoint 2 then approves the commits and the push."
         }
       }
     }

@@ -89,3 +89,11 @@ class ProtectedBranchesTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EmptyProtectionTest(unittest.TestCase):
+    def test_a_forge_that_protects_nothing_is_not_a_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = {"forge": {"kind": "github", "project": "acme/solo", "protectedBranches": "api"}}
+            self.assertEqual(forge.protected_branches(data, Path(tmp), lambda f: []), [])
+            self.assertIsNone(evaluate('git commit -m "feat: x"', Context(branch="main", protected=[])))

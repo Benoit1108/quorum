@@ -1,8 +1,9 @@
 """Forge adapter, first part: protected branches, read from GitLab or GitHub and cached one day.
 
-The configuration may list them (`forge.protectedBranches: [main, release]`) or ask for the forge
-API (`protectedBranches: api`). A failed call falls back to the last cached list, then to
-`main` and `master`: a guard that cannot reach the network must still guard something.
+The configuration may list them (`forge.protectedBranches: [main, release]`, or `[]` for a trunk-based
+project that commits on its default branch) or ask for the forge API (`protectedBranches: api`). The
+forge may answer that nothing is protected. A failed call falls back to the last cached list, then
+to `main` and `master`: a guard that cannot reach the network must still guard something.
 """
 from __future__ import annotations
 
@@ -30,7 +31,7 @@ def _fetch(forge: dict) -> list[str] | None:
         env = {**os.environ, "GITLAB_HOST": forge["host"]}
     try:
         out = subprocess.run(command, capture_output=True, text=True, timeout=5, env=env, check=True).stdout
-        return sorted({branch["name"] for branch in json.loads(out)})
+        return sorted({branch["name"] for branch in json.loads(out)})  # may be empty: nothing protected
     except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
         return None
 
@@ -50,7 +51,7 @@ def protected_branches(config_data: dict, cache_dir: Path, fetch=_fetch, clock=t
     if cached and clock() - cached.get("at", 0) < CACHE_SECONDS:
         return cached["branches"]
     fresh = fetch(forge)
-    if fresh:
+    if fresh is not None:  # an empty list is an answer: the forge protects no branch
         cache_dir.mkdir(parents=True, exist_ok=True)
         cache.write_text(json.dumps({"at": clock(), "branches": fresh}))
         return fresh

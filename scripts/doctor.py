@@ -82,9 +82,11 @@ def check(cwd: Path, report: Report) -> None:
         report.line("fail", f"forge: {tool} not found", f"install {tool}")
     import forge as forge_adapter
     branches = forge_adapter.protected_branches(config.data, archive / "cache")
-    level = "warn" if branches == forge_adapter.FALLBACK and forge.get("protectedBranches", "api") == "api" else "ok"
-    report.line(level, f"protected branches: {', '.join(branches)}",
-                "the forge API did not answer: the guard falls back to main and master" if level == "warn" else "")
+    cache_file = archive / "cache" / "protected-branches.json"
+    answered = isinstance(forge.get("protectedBranches"), list) or cache_file.is_file()
+    level = "ok" if answered else "warn"
+    report.line(level, f"protected branches: {', '.join(branches) or 'none (commits on the default branch are allowed)'}",
+                "" if answered else "the forge API did not answer: the guard falls back to main and master")
 
     if config.get("tracker.kind") == "jira":
         report.line("warn", "tracker: Jira goes through your session's Atlassian connector; it cannot be checked from here",
