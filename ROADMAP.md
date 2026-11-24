@@ -42,5 +42,5 @@ plugged in.
 | 1 | Plugin skeleton: configurable hooks, archive, panel, doctor | a ticket is journaled and shown by the plugin with guards active | built 2026-11-24; waits for its real ticket |
 | 2 | Generic roles and orchestration (route, checkpoints, review phase, verification) | a full ticket passes with no regression in its metrics | built 2026-11-24; waits for its real ticket |
 | 3 | Forge (GitLab, GitHub) and tracker (Jira) adapters | a merge request and a pull request are opened, followed and reworked through the adapters only | built 2026-11-24; waits for a real merge request and pull request |
-| 4 | Knowledge layer: guide templates, method, path verifier, preview style, rule installer | the verifier runs on a pack's guides and the doctor sees them | |
+| 4 | Knowledge layer: guide templates, method, path verifier, preview style, rule installer | the verifier runs on a pack's guides and the doctor sees them | done 2026-11-24 (verifier on a real pack: 2313 paths, doctor sees rules in sync) |
 | 5 | Second project, then public | a ticket passes on a second project without touching the core | |
