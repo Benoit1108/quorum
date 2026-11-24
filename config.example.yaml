@@ -58,6 +58,10 @@ data:
     staging: { access: allowed, how: "kubectl exec deploy/api -- ./bin/query {sql}" }
     production: { access: ask }
 
+notify:
+  desktop: true
+  ntfy: { url: https://ntfy.sh, topicFile: ~/.config/quorum/ntfy-topic }
+
 members:
   analyst: { model: opus, effort: xhigh }
   security: { model: opus, effort: high }

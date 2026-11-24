@@ -1,0 +1,76 @@
+"""Automatic journal of the roles: what the SubagentStart / SubagentStop hooks write.
+
+The lead only journals phases, checkpoints and its own checks; every quorum role is journaled
+here, with its model, duration and the first useful line of its final message. Kept pure enough
+to test: the hook passes the payload and the archive.
+"""
+from __future__ import annotations
+
+import fcntl
+import json
+import re
+from datetime import datetime
+from pathlib import Path
+
+from archive import Archive, now
+
+HEADING = re.compile(r"^\s*(#+\s*|\*\*)?(result|résultat|summary|résumé)\b[*:\s]*$", re.I)
+LABEL = re.compile(r"^\s*\*\*(result|résultat|summary|résumé)\*\*\s*:?\s*", re.I)
+WAITING = re.compile(r"^(i'?ll wait|i am waiting|waiting for|j.attends|en attente)", re.I)
+
+
+def summary(message: str, width: int = 140) -> str:
+    """First meaningful line of a role's final message; headings like `## Result` are skipped.
+    A message that only says it is waiting gets flagged: the role returned without a result."""
+    for line in message.splitlines():
+        if not line.strip() or HEADING.match(line):
+            continue
+        text = LABEL.sub("", line).strip().lstrip("#").strip()[:width]
+        return f"returned without a result (waiting on a background task): {text}" if WAITING.match(text) else text
+    return ""
+
+
+def role_of(agent_type: str) -> str | None:
+    return agent_type.split(":", 1)[1] if agent_type.startswith("quorum:") else None
+
+
+def start(archive: Archive, key: str, agent_type: str, agent_id: str, model: str = "") -> None:
+    phase = archive.load(key)["phase"]
+    archive.append(key, {"ts": now(), "key": key, "phase": phase, "who": role_of(agent_type), "state": "start",
+                         "note": "", "agent_id": agent_id, "model": model, "auto": True})
+
+
+def stop(archive: Archive, key: str, agent_type: str, agent_id: str, message: str) -> None:
+    """Write the end of a role. A role resumed by SendMessage ends twice for one start: the
+    previous end, written since its last start, is replaced by this one."""
+    path = archive.dir(key) / "journal.jsonl"
+    with open(path, "r+") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        events = [json.loads(line) for line in handle.read().splitlines() if line.strip()]
+        starts = [i for i, e in enumerate(events) if e.get("agent_id") == agent_id and e.get("state") == "start"]
+        last_start = starts[-1] if starts else None
+        if last_start is not None:
+            events = [e for i, e in enumerate(events)
+                      if not (i > last_start and e.get("agent_id") == agent_id and e.get("state") == "done")]
+        began = events[last_start]["ts"] if last_start is not None else None
+        duration = int((datetime.fromisoformat(now()) - datetime.fromisoformat(began)).total_seconds()) if began else None
+        phase = archive.load(key)["phase"]
+        events.append({"ts": now(), "key": key, "phase": phase, "who": role_of(agent_type), "state": "done",
+                       "note": summary(message), "agent_id": agent_id, "duration_s": duration, "auto": True})
+        handle.seek(0)
+        handle.truncate()
+        handle.write("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in events))
+
+
+def running(archive: Archive, key: str) -> list[str]:
+    """Agent ids started and not yet done: the end-of-turn check stays quiet while one runs."""
+    open_ids: dict[str, bool] = {}
+    for line in (archive.dir(key) / "journal.jsonl").read_text().splitlines():
+        event = json.loads(line)
+        if event.get("agent_id"):
+            open_ids[event["agent_id"]] = event.get("state") == "start"
+    return [agent for agent, is_open in open_ids.items() if is_open]
+
+
+def session_file(archive_root: Path, session_id: str) -> Path:
+    return archive_root / "sessions" / session_id

@@ -324,6 +324,32 @@
           "description": "Project-specific git refusals on top of the core rules."
         }
       }
+    },
+    "notify": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "desktop": {
+          "type": "boolean",
+          "default": true
+        },
+        "ntfy": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "topicFile"
+          ],
+          "properties": {
+            "url": {
+              "type": "string"
+            },
+            "topicFile": {
+              "type": "string",
+              "description": "File holding the ntfy topic (a topic is a secret: never inline it)."
+            }
+          }
+        }
+      }
     }
   }
 }

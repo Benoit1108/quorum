@@ -1,0 +1,92 @@
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+import journal  # noqa: E402
+from archive import Archive  # noqa: E402
+
+
+class SummaryTest(unittest.TestCase):
+    def test_skips_headings_and_labels(self):
+        self.assertEqual(journal.summary("## Result\n\n**Result**: 7 tests written, all red\nmore"), "7 tests written, all red")
+        self.assertEqual(journal.summary("\n# Résumé\nLa MR est prête."), "La MR est prête.")
+
+    def test_flags_a_role_that_returned_while_waiting(self):
+        self.assertTrue(journal.summary("I'll wait for the integration suite.").startswith("returned without a result"))
+        self.assertTrue(journal.summary("J'attends la notification de fin des tests.").startswith("returned without a result"))
+
+    def test_role_prefix(self):
+        self.assertEqual(journal.role_of("quorum:tester"), "tester")
+        self.assertIsNone(journal.role_of("general-purpose"))
+
+
+class StartStopTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.archive = Archive(Path(self.tmp.name))
+        self.archive.new("ACME-1", None, None, None, False)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def events(self):
+        return [json.loads(line) for line in (self.archive.dir("ACME-1") / "journal.jsonl").read_text().splitlines()]
+
+    def test_start_then_stop_with_duration_and_summary(self):
+        journal.start(self.archive, "ACME-1", "quorum:tester", "a1", "opus")
+        self.assertEqual(journal.running(self.archive, "ACME-1"), ["a1"])
+        journal.stop(self.archive, "ACME-1", "quorum:tester", "a1", "## Result\n7 tests, all red")
+        done = self.events()[-1]
+        self.assertEqual((done["who"], done["state"], done["note"]), ("tester", "done", "7 tests, all red"))
+        self.assertIsInstance(done["duration_s"], int)
+        self.assertEqual(journal.running(self.archive, "ACME-1"), [])
+
+    def test_resumed_role_keeps_a_single_end(self):
+        journal.start(self.archive, "ACME-1", "quorum:backend", "b1")
+        journal.stop(self.archive, "ACME-1", "quorum:backend", "b1", "first report")
+        journal.stop(self.archive, "ACME-1", "quorum:backend", "b1", "second report")
+        ends = [e for e in self.events() if e["state"] == "done"]
+        self.assertEqual([e["note"] for e in ends], ["second report"])
+        self.assertEqual(self.archive.validate(), [])
+
+
+class SessionHookTest(unittest.TestCase):
+    """The hook end to end: attach on `archive.py event`, journal a role, detach on close."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        base = Path(self.tmp.name)
+        self.archive_dir = base / "archive"
+        self.config = base / "config.yaml"
+        self.config.write_text(f"name: acme\narchive: {self.archive_dir}\nnotify: {{desktop: false}}\n")
+        Archive(self.archive_dir).new("ACME-7", None, None, None, False)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_hook(self, payload):
+        subprocess.run([sys.executable, str(ROOT / "hooks" / "session.py")], input=json.dumps(payload), text=True,
+                       check=True, env={"QUORUM_CONFIG": str(self.config), "PATH": "/usr/bin:/bin"})
+
+    def test_attach_journal_detach(self):
+        base = {"session_id": "s1", "cwd": self.tmp.name}
+        self.run_hook({**base, "hook_event_name": "PostToolUse",
+                       "tool_input": {"command": 'scripts/archive.py event ACME-7 dev lead start "dev: tester first"'}})
+        self.assertEqual((self.archive_dir / "sessions" / "s1").read_text(), "ACME-7")
+        self.run_hook({**base, "hook_event_name": "SubagentStart", "agent_type": "quorum:tester", "agent_id": "t1"})
+        self.run_hook({**base, "hook_event_name": "SubagentStart", "agent_type": "general-purpose", "agent_id": "g1"})
+        self.run_hook({**base, "hook_event_name": "SubagentStop", "agent_type": "quorum:tester", "agent_id": "t1",
+                       "last_assistant_message": "5 red tests"})
+        lines = (self.archive_dir / "subjects" / "ACME-7" / "journal.jsonl").read_text().splitlines()
+        self.assertEqual([json.loads(line)["who"] for line in lines], ["tester", "tester"])
+        self.run_hook({**base, "hook_event_name": "PostToolUse", "tool_input": {"command": "scripts/archive.py close ACME-7"}})
+        self.assertFalse((self.archive_dir / "sessions" / "s1").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
