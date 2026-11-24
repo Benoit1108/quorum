@@ -1,0 +1,17 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Leak guard
+        env:
+          QUORUM_DENYLIST: ${{ secrets.QUORUM_DENYLIST }}
+        run: scripts/leak-guard.sh
+      - name: Shellcheck
+        run: shellcheck scripts/*.sh .githooks/*
+      - name: Configuration schema
+        run: |
+          pip install --quiet pyyaml jsonschema
+          python3 scripts/validate-config.py config.example.yaml

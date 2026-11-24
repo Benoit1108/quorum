@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Leak guard on the message, then no tool attribution.
+root=$(git rev-parse --show-toplevel)
+"$root/scripts/leak-guard.sh" --message "$1" >/dev/null || { echo "commit-msg: the message names a real project." >&2; exit 1; }
+if grep -qiE '^co-authored-by[:]|generated with \[?claude' "$1"; then
+  echo "commit-msg: no tool attribution in commit messages." >&2; exit 1
+fi

@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Benoit1108/quorum/schema/config.schema.json",
+  "title": "quorum project configuration",
+  "description": "One file per project pack. Everything that identifies a project lives here, never in the plugin.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "owner", "forge", "tracker", "checks"],
+  "properties": {
+    "schema": { "const": 1, "description": "Format version; bumped only on a breaking change." },
+    "owner": {
+      "type": "object", "additionalProperties": false, "required": ["language"],
+      "properties": {
+        "language": { "type": "string", "pattern": "^[a-z]{2}$", "description": "Language the team speaks to you in (en, fr)." }
+      }
+    },
+    "archive": { "type": "string", "description": "Archive directory; default ~/.local/share/quorum/<project>." },
+    "forge": {
+      "type": "object", "additionalProperties": false, "required": ["kind", "project"],
+      "properties": {
+        "kind": { "enum": ["gitlab", "github"] },
+        "host": { "type": "string", "description": "Forge host when not the public one." },
+        "project": { "type": "string", "description": "Project path or numeric id." },
+        "protectedBranches": {
+          "oneOf": [
+            { "const": "api", "description": "Read from the forge API (cached one day)." },
+            { "type": "array", "items": { "type": "string" }, "minItems": 1 }
+          ]
+        },
+        "reviewers": { "type": "object", "additionalProperties": { "type": "array", "items": { "type": "string" } }, "description": "Reviewers by area of the code." }
+      }
+    },
+    "tracker": {
+      "type": "object", "additionalProperties": false, "required": ["kind"],
+      "properties": {
+        "kind": { "enum": ["jira", "github", "none"] },
+        "keyPattern": { "type": "string", "format": "regex" },
+        "site": { "type": "string" },
+        "linkTypes": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Local names of link types, e.g. blocks: Blocks." }
+      }
+    },
+    "commit": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "format": { "type": "string", "description": "Human-readable subject format, quoted to the shipper." },
+        "pattern": { "type": "string", "format": "regex", "description": "Regex a subject must match (checked by the guard)." },
+        "forbidAttribution": { "type": "boolean", "default": true },
+        "authorEmailPattern": { "type": "string", "format": "regex" }
+      }
+    },
+    "checks": {
+      "type": "object", "minProperties": 1,
+      "description": "Commands per zone of the code; roles and the lead refer to them by key (checks.back.types).",
+      "additionalProperties": {
+        "type": "object", "additionalProperties": false,
+        "required": ["paths"],
+        "properties": {
+          "paths": { "type": "array", "items": { "type": "string" }, "minItems": 1, "description": "Globs that belong to this zone." },
+          "test": { "type": "string" },
+          "integration": { "type": "string" },
+          "lint": { "type": "string" },
+          "format": { "type": "string" },
+          "types": { "type": "string" },
+          "localOnly": { "type": "array", "items": { "enum": ["test", "integration", "lint", "format", "types"] }, "description": "Checks the CI does not run: the lead must run them." }
+        }
+      }
+    },
+    "knowledge": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "guides": { "type": "array", "items": { "type": "string" } },
+        "rules": { "type": "array", "items": { "type": "string" } },
+        "decisions": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "addenda": { "type": "string", "description": "Directory holding <role>.md addenda, read by each role first." },
+    "data": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "environments": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object", "additionalProperties": false, "required": ["access"],
+            "properties": {
+              "access": { "enum": ["allowed", "ask", "forbidden"] },
+              "how": { "type": "string", "description": "Command template the lead uses to run a read-only query." }
+            }
+          }
+        }
+      }
+    },
+    "members": {
+      "type": "object",
+      "propertyNames": { "enum": ["analyst", "tester", "backend", "frontend", "ux", "a11y", "security", "reviewer", "shipper"] },
+      "additionalProperties": {
+        "type": "object", "additionalProperties": false,
+        "properties": {
+          "model": { "enum": ["opus", "sonnet", "haiku"] },
+          "effort": { "enum": ["low", "medium", "high", "xhigh", "max"] }
+        }
+      }
+    },
+    "steps": {
+      "type": "object",
+      "propertyNames": { "enum": ["refine", "tests", "backend", "frontend", "specialists", "review", "ship", "rework"] },
+      "additionalProperties": { "enum": ["auto", "always", "never"] }
+    }
+  }
+}

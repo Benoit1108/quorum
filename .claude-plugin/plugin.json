@@ -1,0 +1,9 @@
+{
+  "name": "quorum",
+  "displayName": "quorum",
+  "version": "0.0.1",
+  "description": "A team of Claude Code agents that carries a ticket from refinement to merge request, and accepts nothing on the word of a single agent.",
+  "author": { "name": "Benoit Bruneau" },
+  "license": "MIT",
+  "keywords": ["agents", "workflow", "tickets", "review", "gitlab", "github", "jira"]
+}

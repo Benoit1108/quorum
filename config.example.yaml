@@ -1,0 +1,63 @@
+# Example project pack configuration (fictional project "acme").
+# Copy it into your pack (never into this repository), then: scripts/validate-config.py <file>
+schema: 1
+
+owner:
+  language: en            # the team talks to you in this language
+
+# archive: ~/.local/share/quorum/acme   # default
+
+forge:
+  kind: gitlab            # gitlab | github
+  host: gitlab.example.org
+  project: acme/platform
+  protectedBranches: api  # read from the forge, cached one day
+  reviewers:
+    backend: [reviewer-one]
+    frontend: [reviewer-two]
+
+tracker:
+  kind: jira              # jira | github | none
+  site: acme.atlassian.net
+  keyPattern: "^ACME-[0-9]+$"
+  linkTypes:
+    blocks: Blocks        # local name of the link type, may be translated
+
+commit:
+  format: "<type>(<scope>): <subject>"
+  pattern: "^(feat|fix|docs|refactor|test|chore)(\\([a-z-]+\\))?: .+"
+  forbidAttribution: true
+
+checks:
+  back:
+    paths: ["api/**"]
+    test: "make -C api test"
+    integration: "make -C api test-integration"
+    lint: "make -C api lint"
+    types: "make -C api types"
+    localOnly: [integration]   # the CI skips it: the lead runs it
+  front:
+    paths: ["web/**"]
+    test: "pnpm -C web test"
+    lint: "pnpm -C web lint"
+    types: "pnpm -C web type-check"
+
+knowledge:
+  guides: [docs/guides]
+  rules: [docs/rules]
+  decisions: [docs/decisions]
+
+addenda: pack/roles       # pack/roles/<role>.md, read by each role first
+
+data:
+  environments:
+    staging: { access: allowed, how: "kubectl exec deploy/api -- ./bin/query {sql}" }
+    production: { access: ask }
+
+members:
+  analyst: { model: opus, effort: xhigh }
+  security: { model: opus, effort: high }
+  shipper: { model: sonnet, effort: medium }
+
+steps:
+  specialists: auto
