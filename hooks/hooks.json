@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/guard_git.py",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/guard_git.py\"",
             "timeout": 15
           }
         ]
@@ -18,7 +18,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/session.py",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/session.py\"",
             "timeout": 15
           }
         ]
@@ -29,7 +29,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/session.py",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/session.py\"",
             "timeout": 15
           }
         ]
@@ -40,7 +40,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/session.py",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/session.py\"",
             "timeout": 15
           }
         ]
@@ -51,7 +51,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/session.py",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/session.py\"",
             "timeout": 15
           }
         ]
@@ -62,7 +62,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/end_of_turn.py",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/end_of_turn.py\"",
             "timeout": 900
           }
         ]

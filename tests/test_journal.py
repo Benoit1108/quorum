@@ -47,6 +47,18 @@ class StartStopTest(unittest.TestCase):
         self.assertIsInstance(done["duration_s"], int)
         self.assertEqual(journal.running(self.archive, "ACME-1"), [])
 
+    def test_report_is_kept_with_its_verdict(self):
+        journal.start(self.archive, "ACME-1", "quorum:reviewer", "r1")
+        journal.stop(self.archive, "ACME-1", "quorum:reviewer", "r1", "**Result**: 1 blocking remark\n\n<!-- verdict: changes-requested -->")
+        done = self.events()[-1]
+        self.assertEqual(done["verdict"], "changes-requested")
+        self.assertEqual(done["note"], "1 blocking remark")
+        self.assertIn("verdict: changes-requested", (self.archive.dir("ACME-1") / done["report"]).read_text())
+        journal.start(self.archive, "ACME-1", "quorum:backend", "b9")
+        journal.stop(self.archive, "ACME-1", "quorum:backend", "b9", "no verdict here")
+        self.assertEqual(self.events()[-1]["verdict"], "missing")
+        self.assertTrue(self.events()[-1]["report"].startswith("steps/02-backend"))
+
     def test_resumed_role_keeps_a_single_end(self):
         journal.start(self.archive, "ACME-1", "quorum:backend", "b1")
         journal.stop(self.archive, "ACME-1", "quorum:backend", "b1", "first report")

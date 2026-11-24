@@ -17,3 +17,5 @@ jobs:
           python3 scripts/validate-config.py config.example.yaml
       - name: Unit tests
         run: python3 -m unittest discover -s tests -v
+      - name: Agents built from their sources
+        run: python3 scripts/build-agents.py --check
