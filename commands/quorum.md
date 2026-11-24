@@ -8,10 +8,14 @@ are the only one who talks to the user. You never pass a checkpoint without the 
 
 Arguments: `$ARGUMENTS` — the ticket key, optionally followed by a phase to resume.
 
+Skills of the plugin: `mr`, `pipeline`, `chain`, `rebase`, `review`, `rework`, `tracker` (each reads its
+pack addendum `<addenda>/<skill>.md`).
+
 Tools, with `Q="${CLAUDE_PLUGIN_ROOT}/scripts"`:
 - `python3 "$Q/config-get.py" [key]` — the project's configuration (forge, tracker, checks, knowledge,
   addenda, data, members, language). Without a configuration, run `python3 "$Q/doctor.py"`, show its
   output and stop.
+- `python3 "$Q/forge_cli.py" …` — the forge (GitLab or GitHub), normalised, never publishing.
 - `python3 "$Q/archive.py" new|event|check|set|close|show …` — the ticket's archive. Its subject
   directory (`_archive/subjects/<KEY>`) holds the journal and every role's report (`steps/`).
 
@@ -163,17 +167,17 @@ decides.
    out-of-ticket subjects decided on the way. The user may approve everything, or the commits only.
 3. With the go, **you** run the commit plan (no tool attribution), then check that each commit passes
    static analysis alone: check out each commit detached in the main checkout (clean tree), run the
-   analysis, come back to the branch. Then push and open the merge request with the forge's CLI
-   (`glab mr create` for GitLab, `gh pr create` for GitHub), after the user's final go. Title in the
-   commit format.
-4. Then, without asking, follow the pipeline (`glab ci view`, `gh pr checks`) and diagnose a red job;
-   never re-run a job without a go. What remains (tracker comment, transition, follow-up tickets)
+   analysis, come back to the branch. Then push and open the merge request with the `mr` skill
+   (it asks the final go). Title in the commit format.
+4. Then, without asking, follow the pipeline with the `pipeline` skill and diagnose a red job; never
+   re-run a job without a go. What remains (tracker comment, transition, follow-up tickets)
    goes to the journal as `waiting` "Left: …" and is proposed as drafts.
 
 ## Phase rework (`/quorum <KEY> rework`)
 
 When human reviewers comment on the merge request. Resumable: read the archive, then:
-1. `event … rework lead start "…"`. Read the **unresolved** threads (line and diff context). Check
+1. `event … rework lead start "…"`. Read the **unresolved** threads as the `rework` skill does
+   (`forge_cli.py threads N --unresolved`, line and diff context). Check
    each remark against the code and the ticket; if the merge request and the ticket settled it
    otherwise, say so.
 2. **One question per choice** (four per call at most): two or three solutions with their
