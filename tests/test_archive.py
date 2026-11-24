@@ -1,0 +1,101 @@
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+import archive as A  # noqa: E402
+import quorum_config as C  # noqa: E402
+
+
+class ArchiveTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.archive = A.Archive(self.root)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_new_subject_is_valid_and_open(self):
+        self.archive.new("ACME-1", "Upload limit", None, {"branch": "main", "sha": "abc1234"}, False)
+        self.assertEqual(self.archive.load("ACME-1")["status"], "open")
+        self.assertEqual(self.archive.validate(), [])
+
+    def test_event_moves_phase_status_and_current(self):
+        self.archive.new("ACME-1", None, None, None, False)
+        self.archive.event("ACME-1", "refine", "lead", "waiting", "checkpoint 1: your go")
+        subject = self.archive.load("ACME-1")
+        self.assertEqual((subject["phase"], subject["status"]), ("refine", "waiting"))
+        current = json.loads((self.root / "current.json").read_text())
+        self.assertEqual((current["key"], current["state"]), ("ACME-1", "waiting"))
+
+    def test_event_without_note_is_refused_unless_automatic(self):
+        self.archive.new("ACME-1", None, None, None, False)
+        with self.assertRaises(SystemExit):
+            self.archive.event("ACME-1", "dev", "lead", "start", "  ")
+        self.archive.event("ACME-1", "dev", "tester", "start", "", auto=True, agent_id="a1")
+
+    def test_unknown_phase_is_refused(self):
+        self.archive.new("ACME-1", None, None, None, False)
+        with self.assertRaises(SystemExit):
+            self.archive.event("ACME-1", "deploy", "lead", "start", "x")
+
+    def test_check_keeps_the_latest_result_per_label(self):
+        self.archive.new("ACME-1", None, None, None, False)
+        self.archive.check("ACME-1", "types", "3 errors", False)
+        self.archive.check("ACME-1", "types", "0 errors", True)
+        self.assertEqual(self.archive.load("ACME-1")["checks"]["types"]["ok"], True)
+        self.assertEqual(self.archive.validate(), [])
+
+    def test_close_clears_current_and_stays_done(self):
+        self.archive.new("ACME-1", None, None, None, False)
+        self.archive.event("ACME-1", "ship", "lead", "start", "commits")
+        self.archive.close("ACME-1")
+        self.assertFalse((self.root / "current.json").exists())
+        self.assertEqual(self.archive.load("ACME-1")["status"], "done")
+
+    def test_validate_reports_a_broken_journal_line(self):
+        self.archive.new("ACME-1", None, None, None, False)
+        with open(self.archive.dir("ACME-1") / "journal.jsonl", "a") as handle:
+            handle.write("{not json\n")
+        self.assertEqual(len(self.archive.validate()), 1)
+
+    def test_key_cannot_escape_the_archive(self):
+        with self.assertRaises(SystemExit):
+            self.archive.dir("../etc")
+
+
+class ConfigLookupTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.base = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_env_wins(self):
+        self.assertEqual(C.find(self.base, {"QUORUM_CONFIG": "/x/config.yaml"}, self.base / "none"), Path("/x/config.yaml"))
+
+    def test_project_file_in_a_parent(self):
+        (self.base / ".quorum").mkdir()
+        (self.base / ".quorum" / "config.yaml").write_text("name: acme\n")
+        (self.base / "a" / "b").mkdir(parents=True)
+        self.assertEqual(C.find(self.base / "a" / "b", {}, self.base / "none"), self.base / ".quorum" / "config.yaml")
+
+    def test_projects_map_longest_prefix(self):
+        (self.base / "repo" / "api").mkdir(parents=True)
+        mapping = self.base / "projects.yaml"
+        mapping.write_text(f"{self.base / 'repo'}: /packs/repo.yaml\n{self.base / 'repo' / 'api'}: /packs/api.yaml\n")
+        self.assertEqual(C.find(self.base / "repo" / "api", {}, mapping), Path("/packs/api.yaml"))
+        self.assertEqual(C.find(self.base / "repo", {}, mapping), Path("/packs/repo.yaml"))
+
+    def test_archive_defaults_under_the_project_name(self):
+        config = C.Config(Path("/x"), {"name": "acme"})
+        self.assertEqual(config.archive, C.DEFAULT_ARCHIVE_ROOT / "acme")
+        self.assertEqual(C.Config(Path("/x"), {"name": "acme", "checks": {"back": {"types": "t"}}}).get("checks.back.types"), "t")
+
+
+if __name__ == "__main__":
+    unittest.main()

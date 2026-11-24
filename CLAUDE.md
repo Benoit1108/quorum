@@ -10,6 +10,7 @@ Instructions for Claude Code working **on** quorum (not with it).
   `gitlab.example.org`). Run `scripts/leak-guard.sh` before proposing a commit.
 - Commits: Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `test:`), subject in the
   imperative. No tool attribution (no `Co-Authored-By` trailer, no "Generated with" line).
-- Commit or push only when the maintainer asks.
+- Commit each brick once its tests pass (standing permission, 2026-11-24); push only when the
+  maintainer asks.
 - Scripts: POSIX-friendly Bash or Python 3 standard library; any third-party dependency is
   declared in the README with its reason.

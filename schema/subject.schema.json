@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Benoit1108/quorum/schema/subject.schema.json",
+  "title": "quorum subject (one ticket in the archive)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "key", "status", "phase", "createdAt", "updatedAt"],
+  "properties": {
+    "schema": { "const": 1 },
+    "key": { "type": "string", "minLength": 1 },
+    "title": { "type": "string" },
+    "url": { "type": "string" },
+    "status": { "enum": ["open", "active", "waiting", "blocked", "done"] },
+    "phase": { "enum": ["frame", "refine", "dev", "review", "ship", "rework"] },
+    "base": {
+      "type": "object", "additionalProperties": false, "required": ["branch", "sha"],
+      "properties": { "branch": { "type": "string" }, "sha": { "type": "string", "pattern": "^[0-9a-f]{7,40}$" } }
+    },
+    "descriptionDigest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "epic": { "type": ["string", "null"] },
+    "links": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["type", "key"],
+        "properties": { "type": { "enum": ["blocks", "blocked-by", "relates-to", "follows"] }, "key": { "type": "string" } }
+      }
+    },
+    "checks": {
+      "type": "object",
+      "description": "Latest result per label, as re-run by the lead.",
+      "additionalProperties": {
+        "type": "object", "additionalProperties": false, "required": ["value", "ok", "at"],
+        "properties": { "value": { "type": "string" }, "ok": { "type": "boolean" }, "at": { "type": "string" } }
+      }
+    },
+    "createdAt": { "type": "string" },
+    "updatedAt": { "type": "string" },
+    "closedAt": { "type": "string" }
+  }
+}

@@ -1,6 +1,7 @@
 # Example project pack configuration (fictional project "acme").
 # Copy it into your pack (never into this repository), then: scripts/validate-config.py <file>
 schema: 1
+name: acme
 
 owner:
   language: en            # the team talks to you in this language
