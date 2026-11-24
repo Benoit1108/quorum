@@ -39,6 +39,7 @@ CASES = [
     ("deny", "gh pr create --fill", {"agent_type": "quorum:shipper"}),
     ("ok", "git diff --stat", {"agent_type": "quorum:reviewer"}),
     ("ok", 'git commit -m "feat: x"', {"agent_type": "general-purpose"}),
+    ("deny", "git push origin feature/x", {"agent_type": "team-backend", "is_role": True}),
 ]
 
 

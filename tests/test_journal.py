@@ -23,6 +23,7 @@ class SummaryTest(unittest.TestCase):
     def test_role_prefix(self):
         self.assertEqual(journal.role_of("quorum:tester"), "tester")
         self.assertIsNone(journal.role_of("general-purpose"))
+        self.assertEqual(journal.role_of("team-tests", {"team-tests": "tester"}), "tester")
 
 
 class StartStopTest(unittest.TestCase):

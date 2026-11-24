@@ -27,6 +27,7 @@ class Context:
     protected: list[str] = field(default_factory=lambda: ["main", "master"])
     rebase_in_progress: bool = False
     agent_type: str = ""                     # set when a subagent runs the command
+    is_role: bool = False                    # that subagent plays a quorum role (prefix or alias)
     forbid: list[str] = field(default_factory=list)
     forbid_attribution: bool = True
     cwd: Path = Path(".")
@@ -45,7 +46,7 @@ def evaluate(command: str, ctx: Context) -> str | None:
     bare = _without_quotes(command)
     names = "|".join(re.escape(b) for b in ctx.protected) or "(?!)"
 
-    if ctx.agent_type.startswith("quorum:") and SHIPPING.search(bare):
+    if (ctx.is_role or ctx.agent_type.startswith("quorum:")) and SHIPPING.search(bare):
         return "a quorum role never commits, pushes or opens a merge request: return the plan, the lead runs it after the user's go."
 
     if ctx.forbid_attribution and re.search(r"\bgit\s.*\bcommit\b|\b(glab\s+mr|gh\s+pr)\b", bare):

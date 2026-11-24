@@ -30,17 +30,20 @@ def summary(message: str, width: int = 140) -> str:
     return ""
 
 
-def role_of(agent_type: str) -> str | None:
-    return agent_type.split(":", 1)[1] if agent_type.startswith("quorum:") else None
+def role_of(agent_type: str, aliases: dict | None = None) -> str | None:
+    """`quorum:tester` → tester; a type listed in the configuration's `aliases` → its role."""
+    if agent_type.startswith("quorum:"):
+        return agent_type.split(":", 1)[1]
+    return (aliases or {}).get(agent_type)
 
 
-def start(archive: Archive, key: str, agent_type: str, agent_id: str, model: str = "") -> None:
+def start(archive: Archive, key: str, agent_type: str, agent_id: str, model: str = "", aliases: dict | None = None) -> None:
     phase = archive.load(key)["phase"]
-    archive.append(key, {"ts": now(), "key": key, "phase": phase, "who": role_of(agent_type), "state": "start",
+    archive.append(key, {"ts": now(), "key": key, "phase": phase, "who": role_of(agent_type, aliases), "state": "start",
                          "note": "", "agent_id": agent_id, "model": model, "auto": True})
 
 
-def stop(archive: Archive, key: str, agent_type: str, agent_id: str, message: str) -> None:
+def stop(archive: Archive, key: str, agent_type: str, agent_id: str, message: str, aliases: dict | None = None) -> None:
     """Write the end of a role. A role resumed by SendMessage ends twice for one start: the
     previous end, written since its last start, is replaced by this one."""
     path = archive.dir(key) / "journal.jsonl"
@@ -55,7 +58,7 @@ def stop(archive: Archive, key: str, agent_type: str, agent_id: str, message: st
         began = events[last_start]["ts"] if last_start is not None else None
         duration = int((datetime.fromisoformat(now()) - datetime.fromisoformat(began)).total_seconds()) if began else None
         phase = archive.load(key)["phase"]
-        events.append({"ts": now(), "key": key, "phase": phase, "who": role_of(agent_type), "state": "done",
+        events.append({"ts": now(), "key": key, "phase": phase, "who": role_of(agent_type, aliases), "state": "done",
                        "note": summary(message), "agent_id": agent_id, "duration_s": duration, "auto": True})
         handle.seek(0)
         handle.truncate()

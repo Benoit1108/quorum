@@ -377,6 +377,23 @@
           "description": "Where session pointers for the panel are written (default ~/.local/share/quorum/sessions); tests only."
         }
       }
+    },
+    "aliases": {
+      "type": "object",
+      "description": "Subagent types that play a quorum role (migration from an existing team): {agent type: role}.",
+      "additionalProperties": {
+        "enum": [
+          "analyst",
+          "tester",
+          "backend",
+          "frontend",
+          "ux",
+          "a11y",
+          "security",
+          "reviewer",
+          "shipper"
+        ]
+      }
     }
   }
 }

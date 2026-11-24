@@ -37,6 +37,7 @@ def main() -> int:
             protected=forge.protected_branches(config.data, config.archive / "cache"),
             rebase_in_progress=bool(git_dir) and any((Path(git_dir) / d).is_dir() for d in ("rebase-merge", "rebase-apply")),
             agent_type=payload.get("agent_type") or "",
+            is_role=(payload.get("agent_type") or "") in (config.get("aliases", {}) or {}),
             forbid=config.get("guards.forbid", []) or [],
             forbid_attribution=config.get("commit.forbidAttribution", True),
             cwd=cwd,

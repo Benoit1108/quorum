@@ -63,15 +63,16 @@ def handle(payload: dict) -> None:
         notify.send(config.get("notify", {}), key, "Claude is waiting", payload.get("message") or "")
         return
     agent_type = payload.get("agent_type") or ""
-    if not journal.role_of(agent_type):
+    aliases = config.get("aliases", {}) or {}
+    role = journal.role_of(agent_type, aliases)
+    if not role:
         return
     agent_id = payload.get("agent_id") or ""
     if event == "SubagentStart":
-        role = journal.role_of(agent_type)
-        model = (config.get(f"members.{role}.model") or "")
-        journal.start(archive, key, agent_type, agent_id, model)
+        model = config.get(f"members.{role}.model") or ""
+        journal.start(archive, key, agent_type, agent_id, model, aliases)
     elif event == "SubagentStop":
-        journal.stop(archive, key, agent_type, agent_id, payload.get("last_assistant_message") or "")
+        journal.stop(archive, key, agent_type, agent_id, payload.get("last_assistant_message") or "", aliases)
 
 
 def main() -> int:
