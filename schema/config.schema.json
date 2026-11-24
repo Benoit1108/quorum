@@ -238,6 +238,42 @@
           "items": {
             "type": "string"
           }
+        },
+        "rulesTarget": {
+          "type": "string",
+          "description": "Where the rules are copied in the repository (default .claude/rules/quorum); must be ignored by git."
+        },
+        "verify": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "ref": {
+              "type": "string",
+              "description": "Revision the cited paths are checked against (default origin/HEAD)."
+            },
+            "prefixes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Folders a guide may omit before a path (for example a sub-project root)."
+            },
+            "ignore": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "regex"
+              },
+              "description": "Cited paths that are not in the repository on purpose."
+            },
+            "aliases": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "Path prefix as guides cite it → real folder (for example .claude/guides/ → the pack's guides)."
+            }
+          }
         }
       }
     },

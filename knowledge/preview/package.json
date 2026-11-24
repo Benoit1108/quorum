@@ -1,0 +1,12 @@
+{
+  "name": "quorum-guides-style",
+  "displayName": "quorum guides style (Markdown preview)",
+  "description": "Renders quorum guides (title + 'Read when' banner) as cards in the Markdown preview. Other Markdown is unchanged.",
+  "version": "0.1.0",
+  "publisher": "local",
+  "private": true,
+  "engines": { "vscode": "^1.80.0" },
+  "categories": ["Other"],
+  "contributes": { "markdown.previewStyles": ["./guides.css"] },
+  "files": ["guides.css", "README.md"]
+}

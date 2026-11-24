@@ -106,6 +106,16 @@ def check(cwd: Path, report: Report) -> None:
             target = Path(folder).expanduser() if Path(folder).expanduser().is_absolute() else repo / folder
             report.line("ok" if target.exists() else "fail", f"knowledge.{kind}: {folder}",
                         "" if target.exists() else "the folder does not exist")
+    if config.get("knowledge.rules"):
+        import rules_sync
+        _, sources, target = rules_sync.resolve(cwd)
+        copies, removals = rules_sync.plan(sources, target)
+        stale = len(copies) + len(removals)
+        report.line("ok" if not stale else "warn", f"rules in {target}: " + ("in sync" if not stale else f"{stale} to sync"),
+                    "" if not stale else "a new session syncs them, or run scripts/rules_sync.py")
+        ignored = subprocess.run(["git", "-C", str(repo), "check-ignore", "-q", str(target / "x.md")]).returncode == 0
+        report.line("ok" if ignored else "fail", "rules target ignored by git" if ignored else f"{target} is not ignored by git",
+                    "" if ignored else "add it to the repository's .gitignore (or .git/info/exclude)")
     if config.get("addenda"):
         folder = Path(config.get("addenda")).expanduser()
         target = folder if folder.is_absolute() else path.parent / folder

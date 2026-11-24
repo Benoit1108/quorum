@@ -1,0 +1,135 @@
+/*
+ * Look of the guides in the Markdown preview of VS Code / VSCodium (declared by a local extension,
+ * see scripts/install-preview-style.sh). Applies only to guides (a `# Title` followed by the
+ * `> Read when` banner): other Markdown keeps its default rendering. The .md files stay plain for the
+ * agents: all the style is here, at no context cost. The preview renders flat HTML: each `##` becomes
+ * a card header, the banner under the title becomes a band, and the Pitfalls and Open questions
+ * sections get their own color through the anchor the preview generates.
+ */
+body:has(> h1 + blockquote) {
+  & {
+  --bg: #fbfbfc; --card: #ffffff; --fg: #1d2129; --muted: #5d6470; --line: #e2e5ea; --soft: #f1f3f6;
+  --accent: #d0611f; --ink: #2b4c7e; --code-bg: #eef1f6;
+  --banner: #f4f1fb; --banner-line: #d9d0ef;
+  --piege: #b73a33; --piege-bg: #fcf1f0;
+  --question: #9a6a0b; --question-bg: #fdf6e7;
+  --droits: #2f6b55; --droits-bg: #eef7f2;
+  --sans: "Inter", "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  }
+  &.vscode-dark, &.vscode-high-contrast:not(.vscode-high-contrast-light) {
+  --bg: #16181d; --card: #1c1f25; --fg: #e3e6eb; --muted: #9aa2ae; --line: #2d323b; --soft: #22262d;
+  --accent: #f0915a; --ink: #9dbbe6; --code-bg: #262b33;
+  --banner: #211d2b; --banner-line: #3b3350;
+  --piege: #f08a80; --piege-bg: #2a1c1c;
+  --question: #e8bd62; --question-bg: #2a2418;
+  --droits: #82c9a9; --droits-bg: #1a2723;
+  }
+  & {
+  background: var(--bg); color: var(--fg);
+  font: 14.5px/1.65 var(--sans);
+  max-width: 1040px; margin: 0 auto; padding: 28px 32px 64px;
+  }
+  /* Titre et bandeau « À lire quand / Vérifié le » */
+  & h1 {
+  font: 700 30px/1.15 var(--sans); letter-spacing: -0.015em;
+  border: 0; margin: 4px 0 14px; padding: 0;
+  }
+  & h1 + blockquote {
+  margin: 0 0 26px; padding: 14px 18px;
+  background: var(--banner); border: 1px solid var(--banner-line); border-left: 4px solid var(--ink);
+  border-radius: 10px; color: var(--muted); font-size: 13.5px; line-height: 1.6;
+  }
+  & h1 + blockquote p { margin: 0 0 6px;
+  }
+  & h1 + blockquote p:last-child { margin: 0;
+  }
+  /* Sections : en-tête de carte numérotée */
+  & h2 {
+  font: 650 18px/1.3 var(--sans); letter-spacing: -0.005em;
+  margin: 34px 0 12px; padding: 10px 16px;
+  background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--accent);
+  border-radius: 10px; box-shadow: 0 1px 2px rgba(15, 20, 30, .05);
+  }
+  & h2[id*="pitfalls"], & h2[id*="pièges"], & h2[id*="pieges"] { border-left-color: var(--piege); background: var(--piege-bg); color: var(--piege);
+  }
+  & h2[id*="open-questions"], h2[id*="questions-ouvertes"] { border-left-color: var(--question); background: var(--question-bg); color: var(--question);
+  }
+  & h2[id*="permissions"], h2[id*="droits"] { border-left-color: var(--droits); background: var(--droits-bg);
+  }
+  & h3 {
+  font: 600 15px/1.35 var(--sans); margin: 22px 0 8px; color: var(--ink);
+  border: 0; padding: 0;
+  }
+  & h4 { font: 600 14px/1.35 var(--sans); margin: 18px 0 6px; color: var(--muted);
+  }
+  & p, & ul, & ol { margin: 0 0 12px;
+  }
+  & li { margin: 3px 0;
+  }
+  & li::marker { color: var(--accent);
+  }
+  & a { color: var(--ink); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--ink) 35%, transparent); text-underline-offset: 2px;
+  }
+  & a:hover { text-decoration-color: var(--ink);
+  }
+  & strong { font-weight: 650;
+  }
+  & hr { border: 0; border-top: 1px solid var(--line); margin: 28px 0;
+  }
+  /* Code */
+  & code {
+  font: 12.5px var(--mono); background: var(--code-bg); color: var(--fg);
+  padding: 1px 5px; border-radius: 5px;
+  }
+  & pre {
+  background: var(--code-bg); border: 1px solid var(--line); border-radius: 10px;
+  padding: 12px 14px; overflow-x: auto;
+  }
+  & pre code { background: none; padding: 0; font-size: 12.5px; line-height: 1.55;
+  }
+  /* Tableaux : la forme la plus fréquente des guides */
+  & table {
+  border-collapse: separate; border-spacing: 0; width: 100%;
+  margin: 4px 0 18px; font-size: 13.5px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--card);
+  }
+  & th, & td { overflow-wrap: anywhere;
+  }
+  & td:first-child { overflow-wrap: normal; min-width: 8em;
+  }
+  & th:first-child { border-top-left-radius: 10px;
+  }
+  & th:last-child { border-top-right-radius: 10px;
+  }
+  & td code { white-space: normal;
+  }
+  & th {
+  background: var(--soft); color: var(--muted); text-align: left;
+  font: 600 11.5px/1.3 var(--sans); letter-spacing: .05em; text-transform: uppercase;
+  padding: 9px 12px; border-bottom: 1px solid var(--line);
+  }
+  & td { padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top;
+  }
+  & tr:last-child td { border-bottom: 0;
+  }
+  & tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--soft) 55%, transparent);
+  }
+  & td:first-child { font-weight: 550;
+  }
+  & h2[id*="pitfalls"] ~ table td:first-child, & h2[id*="pièges"] ~ table td:first-child { font-weight: 500;
+  }
+  /* Citations hors bandeau : encadré discret */
+  & blockquote {
+  margin: 0 0 14px; padding: 8px 14px; color: var(--muted);
+  border-left: 3px solid var(--line); background: var(--soft); border-radius: 0 8px 8px 0;
+  }
+  /* Cases à cocher (définition de done, critères) */
+  & li:has(> input[type="checkbox"]) { list-style: none; margin-left: -1.2em;
+  }
+  & input[type="checkbox"] { accent-color: var(--accent); margin-right: 6px;
+  }
+  /* Schémas Mermaid (extension bierner.markdown-mermaid) */
+  & .mermaid { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px;
+  }
+}

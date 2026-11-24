@@ -6,6 +6,7 @@
                               notifies the user.
   SubagentStart / Stop        journal every quorum role of the attached ticket (scripts/journal.py).
   Notification                Claude waits for you in an attached session: desktop notification.
+  SessionStart                copy the pack's path-scoped rules into the repository (scripts/rules_sync.py).
 Silent outside a configured project; never blocks the session on its own failure.
 """
 import json
@@ -43,11 +44,17 @@ def handle(payload: dict) -> None:
     except ConfigError:
         return
     archive = Archive(config.archive)
+    event = payload.get("hook_event_name")
+    if event == "SessionStart":
+        import rules_sync
+        if config.get("knowledge.rules"):
+            _, sources, target = rules_sync.resolve(Path(payload.get("cwd") or "."))
+            rules_sync.apply(sources, target)
+        return
     session = payload.get("session_id") or ""
     if not session:
         return
     link = journal.session_file(config.archive, session)
-    event = payload.get("hook_event_name")
 
     if event == "PostToolUse":
         command = (payload.get("tool_input") or {}).get("command", "")
