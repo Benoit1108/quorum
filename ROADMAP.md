@@ -36,11 +36,11 @@ date — never by drift.
 Each phase ends with a real ticket run through the new piece; until then the previous setup stays
 plugged in.
 
-| # | Phase | Done when |
-| --- | --- | --- |
-| 0 | Ground: repository, CI, leak guard, configuration schema | the empty repository passes its CI, leak guard included |
-| 1 | Plugin skeleton: configurable hooks, archive, panel, doctor | a ticket is journaled and shown by the plugin with guards active |
-| 2 | Generic roles and orchestration (route, checkpoints, review phase, verification) | a full ticket passes with no regression in its metrics |
-| 3 | Forge (GitLab, GitHub) and tracker (Jira) adapters | a merge request and a pull request are opened, followed and reworked through the adapters only |
-| 4 | Knowledge layer: guide templates, method, path verifier, preview style, rule installer | the verifier runs on a pack's guides and the doctor sees them |
-| 5 | Second project, then public | a ticket passes on a second project without touching the core |
+| # | Phase | Done when | Status |
+| --- | --- | --- | --- |
+| 0 | Ground: repository, CI, leak guard, configuration schema | the empty repository passes its CI, leak guard included | done 2026-11-24 |
+| 1 | Plugin skeleton: configurable hooks, archive, panel, doctor | a ticket is journaled and shown by the plugin with guards active | built 2026-11-24; waits for its real ticket |
+| 2 | Generic roles and orchestration (route, checkpoints, review phase, verification) | a full ticket passes with no regression in its metrics | |
+| 3 | Forge (GitLab, GitHub) and tracker (Jira) adapters | a merge request and a pull request are opened, followed and reworked through the adapters only | |
+| 4 | Knowledge layer: guide templates, method, path verifier, preview style, rule installer | the verifier runs on a pack's guides and the doctor sees them | |
+| 5 | Second project, then public | a ticket passes on a second project without touching the core | |
