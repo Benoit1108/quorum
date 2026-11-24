@@ -24,6 +24,9 @@ tracker:
   linkTypes:
     blocks: Blocks        # local name of the link type, may be translated
 
+guards:
+  forbid: [stash-untracked]   # optional, project-specific refusals
+
 commit:
   format: "<type>(<scope>): <subject>"
   pattern: "^(feat|fix|docs|refactor|test|chore)(\\([a-z-]+\\))?: .+"

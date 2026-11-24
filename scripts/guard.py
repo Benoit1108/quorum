@@ -1,0 +1,76 @@
+"""Git guard: decide whether a shell command must be refused, before Claude Code runs it.
+
+`evaluate()` is pure (everything it needs is passed in) so the rules are tested without a
+repository or a network; `hooks/guard_git.py` gathers the context and answers Claude Code.
+Rules that are always on in a configured project:
+  - no commit on a protected branch (a rebase that replays commits is allowed);
+  - no push to or from a protected branch, no force push without --force-with-lease;
+  - no `commit --amend` while a rebase is stopped (it would rewrite the replayed commit);
+  - no tool attribution in a commit or merge request when `commit.forbidAttribution` (default on);
+  - a quorum role never commits, pushes or opens a merge request: the lead does, after your go.
+Optional, from `guards.forbid`: `stash-untracked` (git stash -u / --all).
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+ATTRIBUTION = re.compile(r"co-authored-by:|generated with \[?claude", re.I)
+SHIPPING = re.compile(r"\bgit\s.*\b(commit|push)\b|\b(glab\s+mr\s+create|gh\s+pr\s+create)\b")
+FILE_OPTION = re.compile(r"(?:^|\s)(?:-F|--file|--description-file|--body-file)[\s=]+([^\s;&|]+)")
+
+
+@dataclass
+class Context:
+    branch: str = ""
+    protected: list[str] = field(default_factory=lambda: ["main", "master"])
+    rebase_in_progress: bool = False
+    agent_type: str = ""                     # set when a subagent runs the command
+    forbid: list[str] = field(default_factory=list)
+    forbid_attribution: bool = True
+    cwd: Path = Path(".")
+
+
+def _without_quotes(command: str) -> str:
+    """Structure checks ignore quoted text: a commit message that cites `push --force` is fine."""
+    command = re.sub(r'"(?:\\.|[^"\\])*"', '""', command, flags=re.S)
+    return re.sub(r"'[^']*'", "''", command)
+
+
+def evaluate(command: str, ctx: Context) -> str | None:
+    """Return the refusal reason, or None when the command may run."""
+    if "git" not in command and "glab" not in command and "gh " not in command:
+        return None
+    bare = _without_quotes(command)
+    names = "|".join(re.escape(b) for b in ctx.protected) or "(?!)"
+
+    if ctx.agent_type.startswith("quorum:") and SHIPPING.search(bare):
+        return "a quorum role never commits, pushes or opens a merge request: return the plan, the lead runs it after the user's go."
+
+    if ctx.forbid_attribution and re.search(r"\bgit\s.*\bcommit\b|\b(glab\s+mr|gh\s+pr)\b", bare):
+        if ATTRIBUTION.search(command):
+            return "no tool attribution (Co-Authored-By trailer, \"Generated with\" line): remove it and retry."
+        for name in FILE_OPTION.findall(command):
+            path = Path(name) if Path(name).is_absolute() else ctx.cwd / name
+            if path.is_file() and ATTRIBUTION.search(path.read_text(errors="ignore")):
+                return f"{path} carries a tool attribution: remove it and retry."
+
+    if "stash-untracked" in ctx.forbid and re.search(r"\bgit\s.*\bstash\b", bare) \
+            and re.search(r"\s(-u|--include-untracked|-a|--all)(\s|$)", bare):
+        return "git stash -u / --all is forbidden in this project: use a worktree instead."
+
+    if re.search(r"\bgit\s.*\bcommit\b", bare) and "rebase" not in bare and re.fullmatch(names, ctx.branch or "-"):
+        return f"commit on the protected branch '{ctx.branch}': create a feature branch first."
+
+    if re.search(r"\bcommit\b.*--amend", bare) and ctx.rebase_in_progress:
+        return "a rebase is stopped: --amend would rewrite the replayed commit. Resolve, git add, then git rebase --continue."
+
+    if re.search(r"\bgit\s.*\bpush\b", bare):
+        if re.search(rf"[\s:+]({names})(\s|$)", bare):
+            return f"push to a protected branch ({', '.join(ctx.protected)})."
+        if re.fullmatch(names, ctx.branch or "-"):
+            return f"push from the protected branch '{ctx.branch}'."
+        if re.search(r"\s(--force|-f)(\s|$)", bare):
+            return "push --force without protection: use --force-with-lease."
+    return None

@@ -309,6 +309,21 @@
           "never"
         ]
       }
+    },
+    "guards": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "forbid": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "stash-untracked"
+            ]
+          },
+          "description": "Project-specific git refusals on top of the core rules."
+        }
+      }
     }
   }
 }
