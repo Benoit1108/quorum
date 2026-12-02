@@ -39,13 +39,12 @@ def wait_in_journal(archive, key: str, message: str) -> None:
     """A ticket run by an epic lives in a background session nobody watches: what it waits for
     (an answer, a permission) goes to its journal, where the epic's panel shows it. Once per wait."""
     subject = archive.load(key)
-    if not subject.get("epic"):
+    if not subject.get("epic") or subject.get("status") == "done":
         return
-    note = f"session waits: {message or 'input needed'}"
     lines = (archive.dir(key) / "journal.jsonl").read_text().splitlines()
-    last = json.loads(lines[-1]) if lines else {}
-    if last.get("state") == "waiting" and last.get("note") == note:
-        return
+    if lines and json.loads(lines[-1]).get("state") == "waiting":
+        return  # already waiting: a question of the lead, or this same wait
+    note = f"session waits: {message or 'input needed'}"
     archive.event(key, subject["phase"], "lead", "waiting", note, auto=True)
 
 

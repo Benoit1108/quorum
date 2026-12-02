@@ -126,6 +126,9 @@ class SessionHookTest(unittest.TestCase):
         self.assertEqual([(e["state"], e["note"]) for e in events],
                          [("waiting", "session waits: Claude needs your permission to use Bash")])
         self.assertTrue(events[-1]["auto"])
+        archive.close("ACME-7")
+        self.run_hook({**base, "hook_event_name": "Notification", "message": "Claude is waiting for your input"})
+        self.assertEqual(json.loads(journal_file.read_text().splitlines()[-1])["note"], "ticket closed")
 
 
 if __name__ == "__main__":

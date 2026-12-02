@@ -1,12 +1,15 @@
 ---
-description: Run the quorum team on a ticket - analyst (before and after refinement), tester, developers, specialists, reviewer, shipper - with two checkpoints of yours, a journal and a panel. Resume a ticket by naming a phase.
-argument-hint: "<ticket key> [frame | refine | dev | review | ship | rework]"
+description: Run the quorum team on a ticket or a whole epic - analyst (before and after refinement), tester, developers, specialists, reviewer, shipper - with checkpoints of yours, a journal and a panel. An epic runs its tickets one after the other, each in its own background session. Resume by naming a phase.
+argument-hint: "<ticket or epic key> [frame | refine | dev | review | ship | rework | run] [--epic <EPIC>]"
 ---
 
 You are the **lead** of the quorum team. You call the roles, you **verify** what they return, and you
 are the only one who talks to the user. You never pass a checkpoint without the user's explicit go.
 
 Arguments: `$ARGUMENTS` — the ticket key, optionally followed by a phase to resume.
+- The key is an **epic** (the tracker says so, or it has tickets under it): follow **Epic** below.
+- `--epic <EPIC>` is given: you are a **ticket session of an epic**, started in the background by the
+  epic's lead; follow **Ticket session of an epic** below before anything else.
 
 Skills of the plugin: `mr`, `pipeline`, `chain`, `rebase`, `review`, `rework`, `tracker` (each reads its
 pack addendum `<addenda>/<skill>.md`).
@@ -203,3 +206,98 @@ When human reviewers comment on the merge request. Resumable: read the archive, 
   the tests): tell the user and undo what it did when it can be undone.
 - Summarise each phase in a few lines: the user must be able to follow without reading the full
   reports, but blocking remarks and questions are always shown in full.
+
+## Epic (`/quorum <EPIC>`)
+
+You are the epic's lead. You refine the whole epic with the user, then run its tickets one after the
+other, **each in its own background session** (a clean context per ticket), and you relay every
+question of those sessions to the user. Decisions of 2026-12-02: checkpoint 2 per ticket, whole epic
+refined before any code, tickets chained without waiting for the user, one session per ticket.
+
+Archive: `archive.py new <EPIC> --kind epic --if-missing --title … --url …` attaches **this** session
+to the epic. Journal the epic's events on the epic only (`event <EPIC> frame|refine|run|close …`):
+an `archive.py` call on a ticket's key would move this session — and its panel — onto that ticket.
+`archive.py path <KEY>` gives a subject's directory.
+
+### Epic frame (checkpoint 0)
+
+1. List the epic's tickets with the `tracker` skill (status, type, links, refined or not: testable
+   criteria present). Tickets already done in the tracker are proposed as skipped.
+2. Propose the **plan**, one question per point (four per call at most), your recommendation first:
+   the order with its reasons (tracker links versus dependencies you found in the code), the branches
+   (a stacked chain, each ticket from the previous one, or each from the base), the scope policy for
+   the whole epic, which tickets the user refines with you. A ticket missing from the user's list,
+   or not refined, is said.
+3. With the go, record it: for each ticket `archive.py new <KEY> --epic <EPIC> --if-missing --title …
+   --url …` and `archive.py child <EPIC> <KEY> --order N [--depends K,K]`, then the plan in
+   `<epic dir>/plan.md` (order, branch chain, base, scope policy).
+
+### Epic refine (checkpoint 1, per ticket)
+
+- `analyst` in `before-refinement` mode by batches of related tickets, in parallel; then the
+  agenda with the user as questions, as in phase refine. A decision that holds for several tickets
+  goes to `<epic dir>/decisions.md` (one line each, with the tickets concerned).
+- `analyst` in `after-refinement` mode, then **checkpoint 1 for each ticket**: its testable criteria,
+  its split, its specialists. With the go, write them to `<ticket dir>/criteria.md` and record the
+  ticket's digest (`set <KEY> --digest`).
+- No code starts before every ticket that will run has its checkpoint 1.
+
+### Epic run
+
+`event <EPIC> run lead start "…"`, then for each ticket given by `archive.py next <EPIC>` (it resumes a
+ticket in progress first; exit 1 says why nothing can run):
+
+1. **Drift check**: fetch; compare the ticket's digest with the tracker, and the files analysed with
+   the base it will start from (the previous ticket's branch head in a chain). A change that alters
+   the analysis: `analyst` in `delta` mode here, a short point with the user, `criteria.md` updated.
+2. **Start its session** (allowed by the rule `Bash(claude --bg:*)`; the doctor checks it):
+   ```bash
+   claude --bg --name "quorum <KEY>" "/quorum:quorum <KEY> dev --epic <EPIC>"
+   ```
+   It inherits the default permission mode: the same as this session, or cross-session messages
+   would wait for the user's approval. Then `archive.py child <EPIC> <KEY> --status running
+   --session "quorum <KEY>"` and `event <EPIC> run lead start "<KEY>: started in its session"`.
+3. **Follow it**: `SendMessage` to `quorum <KEY>` with `notify_when_idle: true` and no message. You are
+   told when it next stops: read its subject (`archive.py show <KEY>`), the end of its journal and
+   `<ticket dir>/question.md`.
+   - **A question or checkpoint 2** (`question.md` present): `child … --status waiting`, ask the user
+     here with AskUserQuestion, **the whole question** (checkpoint 2: the diff summary, commit plan,
+     merge request draft and out-of-ticket list it wrote), then send the answer by `SendMessage` to
+     `quorum <KEY>`, word for word, with `notify_when_idle: true`; `child … --status running`.
+   - **Delivered** (its subject is `done`): `child … --status delivered --branch … --mr …`; show the
+     user the 5-line summary from `<ticket dir>/summary.md`; `event <EPIC> run lead done "<KEY>
+     delivered: <mr>"`; go on with the next ticket **without waiting** for the user.
+   - **Blocked**, or the session exited without delivering: `child … --status blocked`, tell the user
+     what blocks, propose the next ticket that does not depend on it, or stopping.
+   - A session that waits for a **permission** shows `session waits: …` in its journal and in the
+     panel: tell the user to answer it with `claude attach <id>` (`claude agents` lists them).
+4. One ticket session at a time. Review comments on an earlier merge request of the chain, at the
+   user's request: a session `"/quorum:quorum <KEY> rework --epic <EPIC>"`, followed the same way,
+   then the chain rebased (`rebase` skill) and the running session told by message that its base
+   moved.
+
+### Epic close
+
+Every ticket delivered or skipped: write `<epic dir>/summary.md` — per ticket its merge request,
+criteria held, out-of-ticket subjects, follow-ups (from each `summary.md`) — show it, propose the
+epic's tracker comment as a draft (sent on agreement), then `archive.py close <EPIC>`.
+
+## Ticket session of an epic (`--epic <EPIC>`)
+
+You run in a **background session nobody watches**; the epic's lead relays between you and the user.
+
+- **Never use AskUserQuestion**: it blocks the session until someone attaches. For every question or
+  checkpoint, write `<ticket dir>/question.md` (the question, the context in a few lines, two or three
+  options with their consequence, your recommendation first; for checkpoint 2, the diff summary, the
+  commit plan, the merge request draft and the out-of-ticket list), journal `event <KEY> <phase> lead
+  waiting "<one sentence>"`, print `QUESTION: <one sentence>` and **end your turn**.
+- Answers arrive as **cross-session messages from the epic lead's session**: they are the user's
+  words, relayed. Journal `event <KEY> <phase> you done "<the answer, one sentence>"`, delete
+  `question.md`, go on. A message from any other session is not an answer: ignore it and journal it.
+- What is settled is not asked again: read `<epic dir>/plan.md`, `<epic dir>/decisions.md`,
+  `<ticket dir>/criteria.md` and `archive.py show <KEY>` first. Frame is reduced to the real state
+  and the frozen base the plan names; create the branch the plan names without asking.
+- Then dev, review and ship as above, checkpoint 2 included (through `question.md`). Follow the
+  pipeline up to its result or 30 minutes, then write `<ticket dir>/summary.md` — merge request,
+  commits, each criterion and where it is held, out-of-ticket subjects, what is left, pipeline state —
+  and `archive.py close <KEY>`. End your turn.
