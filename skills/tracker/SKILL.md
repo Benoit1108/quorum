@@ -1,6 +1,6 @@
 ---
 name: tracker
-description: Read and update the project's ticket tracker (Jira through the session's Atlassian connector, GitHub Issues through gh, or none) with one vocabulary - read a ticket and its history, digest its description, draft and send a comment, move it, link two tickets, draft a follow-up. Every write is shown first and sent only after the user's go. Use whenever the lead or a skill needs the tracker.
+description: Read and update the project's ticket tracker (Jira through the session's Atlassian connector, GitHub Issues through gh, or none) with one vocabulary - read a ticket and its history, list an epic's tickets, digest its description, draft and send a comment, move it, link two tickets, draft a follow-up. Every write is shown first and sent only after the user's go. Use whenever the lead or a skill needs the tracker.
 ---
 
 The tracker is named by the configuration: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config-get.py" tracker`
@@ -21,6 +21,7 @@ gives `kind` (`jira`, `github`, `none`), `site`, `keyPattern` and `linkTypes`. A
 
 | Operation | Jira (`kind: jira`) | GitHub Issues (`kind: github`) |
 | --- | --- | --- |
+| An epic's tickets | the connector's JQL search with `tracker.children` (default `parent = {key}`), fields summary, status, issue type, links | `gh api repos/<forge.project>/issues/<n>/sub_issues` |
 | Read a ticket | the connector's issue read tool (cloud id = `site`), description as markdown, with links, epic/parent, comments | `gh issue view <n> -R <forge.project> --json title,body,labels,comments,state` |
 | Earlier tickets on the same object | the connector's JQL search: `text ~ "<id>"`, ordered by date | `gh search issues "<id>" --repo <forge.project>` |
 | Comment | the connector's add-comment tool | `gh issue comment <n> --body-file <file>` |

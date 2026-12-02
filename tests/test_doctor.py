@@ -1,3 +1,4 @@
+import json
 import subprocess
 import sys
 import tempfile
@@ -8,12 +9,14 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 class DoctorTest(unittest.TestCase):
-    def run_doctor(self, config_text: str | None):
+    def run_doctor(self, config_text: str | None, prepare=None):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
             subprocess.run(["git", "init", "-q", str(base / "repo")], check=True)
             (base / "repo" / "docs").mkdir()
             env = {"PATH": "/usr/bin:/bin", "HOME": str(base)}
+            if prepare:
+                prepare(base)
             if config_text is not None:
                 (base / "config.yaml").write_text(config_text.replace("ARCHIVE", str(base / "archive")))
                 env["QUORUM_CONFIG"] = str(base / "config.yaml")
@@ -38,6 +41,26 @@ class DoctorTest(unittest.TestCase):
         result = self.run_doctor("schema: 1\nname: acme\narchive: ARCHIVE\nowner: {language: en}\n"
                                  "forge: {kind: bitbucket, project: x}\ntracker: {kind: none}\nchecks: {back: {paths: ['*']}}\n")
         self.assertIn("does not match the schema", result.stdout)
+
+    def test_epics_need_a_trusted_project_and_the_background_rule(self):
+        config = ("schema: 1\nname: acme\narchive: ARCHIVE\nowner: {language: en}\n"
+                  "forge: {kind: github, project: acme/platform, protectedBranches: [main]}\n"
+                  "tracker: {kind: none}\nchecks: {back: {paths: ['api/*'], test: 'true'}}\nnotify: {desktop: false}\n")
+        result = self.run_doctor(config)
+        self.assertIn("! epics: this project was never trusted", result.stdout)
+        self.assertIn('add "Bash(claude --bg:*)"', result.stdout)
+
+    def test_epics_ready(self):
+        config = ("schema: 1\nname: acme\narchive: ARCHIVE\nowner: {language: en}\n"
+                  "forge: {kind: github, project: acme/platform, protectedBranches: [main]}\n"
+                  "tracker: {kind: none}\nchecks: {back: {paths: ['api/*'], test: 'true'}}\nnotify: {desktop: false}\n")
+        def prepare(base):
+            (base / ".claude").mkdir()
+            (base / ".claude" / "settings.json").write_text('{"permissions": {"allow": ["Bash(claude --bg:*)"]}}')
+            (base / ".claude.json").write_text(json.dumps({"projects": {str(base / "repo"): {"hasTrustDialogAccepted": True}}}))
+        result = self.run_doctor(config, prepare)
+        self.assertIn("✓ epics: project trusted", result.stdout)
+        self.assertIn("✓ epics: the lead may start ticket sessions", result.stdout)
 
 
 if __name__ == "__main__":

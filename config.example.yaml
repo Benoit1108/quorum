@@ -23,6 +23,7 @@ tracker:
   keyPattern: "^ACME-[0-9]+$"
   linkTypes:
     blocks: Blocks        # local name of the link type, may be translated
+  children: "parent = {key}"   # optional: JQL listing an epic's tickets ({key} = the epic)
 
 guards:
   forbid: [stash-untracked]   # optional, project-specific refusals

@@ -137,11 +137,40 @@ def check(cwd: Path, report: Report) -> None:
         else:
             report.line("ok", "ntfy topic file")
 
+    epics(repo, cwd, report)
+
     if archive.is_dir():
         from archive import Archive
         problems = Archive(archive).validate()
         report.line("ok" if not problems else "fail", f"archive content: {len(Archive(archive).keys())} subject(s)",
                     "; ".join(problems[:3]))
+
+
+BACKGROUND_RULE = "Bash(claude --bg:*)"
+
+
+def epics(repo: Path, cwd: Path, report: Report) -> None:
+    """An epic runs each ticket in a background session: the project must be trusted (a background
+    session cannot show the trust prompt) and the lead allowed to start one (auto mode refuses it)."""
+    home = Path(os.environ.get("HOME", "~")).expanduser()
+    try:
+        projects = json.loads((home / ".claude.json").read_text()).get("projects", {})
+    except (OSError, json.JSONDecodeError):
+        projects = {}
+    trusted = any(projects.get(str(p), {}).get("hasTrustDialogAccepted") for p in (cwd, repo, *cwd.parents))
+    report.line("ok" if trusted else "warn", "epics: project trusted for background sessions" if trusted
+                else "epics: this project was never trusted in an interactive session",
+                "" if trusted else f"run `claude` once in {repo} and accept the trust prompt")
+    allowed = False
+    for settings in (home / ".claude" / "settings.json", repo / ".claude" / "settings.json",
+                     repo / ".claude" / "settings.local.json"):
+        try:
+            allowed |= BACKGROUND_RULE in json.loads(settings.read_text()).get("permissions", {}).get("allow", [])
+        except (OSError, json.JSONDecodeError):
+            pass
+    report.line("ok" if allowed else "warn", "epics: the lead may start ticket sessions" if allowed
+                else "epics: starting a ticket session is not allowed",
+                "" if allowed else f'add "{BACKGROUND_RULE}" to permissions.allow in ~/.claude/settings.json')
 
 
 def main() -> int:

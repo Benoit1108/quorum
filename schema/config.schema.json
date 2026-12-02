@@ -123,6 +123,10 @@
             "type": "string"
           },
           "description": "Local names of link types, e.g. blocks: Blocks."
+        },
+        "children": {
+          "type": "string",
+          "description": "How to list an epic's tickets. Jira: a JQL template where {key} is the epic (default `parent = {key}`); GitHub: ignored, sub-issues are read."
         }
       }
     },
