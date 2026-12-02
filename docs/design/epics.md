@@ -75,13 +75,12 @@ claude --bg --name "quorum ACME-101" --permission-mode <the user's mode> \
 
 ### Talking to you
 
-A background session has nobody to ask. Open point, to settle with a spike:
+A background session has nobody to ask. Decided: relay (2026-12-02), proven by the spike below.
 
-1. **Relay** (preferred): the ticket lead writes its question or checkpoint to the archive
-   (`waiting`, with the options) and ends its turn; the epic lead asks you and resumes the ticket
-   session with your answer (`claude --bg --resume <id> "<answer>"`).
-2. **Attach**: the notification tells you which session waits; you answer there with
-   `claude attach`. Simpler, but you leave the epic session.
+1. **Relay**: the ticket lead writes its question or checkpoint to the archive
+   (`waiting`, with the options), prints it and ends its turn; the epic lead asks you and sends your
+   answer to the ticket session by name (cross-session message). See the spike below.
+2. **Attach** stays possible: `claude attach <id>` opens a ticket session to look or answer there.
 
 ## Panel
 
@@ -95,7 +94,7 @@ expanded below with its phase and roles. The panel still only reads files.
 - Review comments on an earlier merge request of the chain: `/quorum ACME-102 rework` on your
   request, then the chain is rebased (`rebase` skill) and the running ticket is told its base moved.
 
-## Spike before building
+## Spike (2026-12-02)
 
 Found so far (2026-12-02):
 - `claude --bg` refuses a workspace that was never trusted interactively ("Workspace not trusted"):
@@ -104,8 +103,23 @@ Found so far (2026-12-02):
   lead needs an explicit permission rule (`Bash(claude --bg:*)`), documented in the README and
   checked by the doctor.
 
-Still to test:
+Then, with the project trusted and the rule in place:
+- the background session loads the plugins (`CLAUDE_CODE_PLUGIN_DIRS`), runs the hooks and starts
+  subagents, quorum roles included (`quorum:analyst` answered with its verdict line);
+- a question asked with **AskUserQuestion blocks** the session ("input needed"): a message sent to it
+  stays queued and does not answer it. A ticket session must never use it;
+- a question **written as text at the end of a turn** leaves the session idle; a cross-session
+  message from the epic lead (SendMessage to its `--name`) starts its next turn with the answer.
+  The receiver sees the sender's session name: the ticket brief must say that answers come from the
+  epic lead's session, and both run in the same permission mode (a session in another mode holds
+  such messages for its user's approval).
 
-1. `claude --bg` from a session: plugins and hooks loaded, subagents allowed, permission mode kept.
-2. A question in a background session: does it wait, and can `--resume` with a message answer it?
-3. Cost: one ticket session per ticket instead of one session for the epic.
+So the relay is:
+1. the ticket session writes `waiting` to the archive with the question and its options, prints
+   `QUESTION: …` and ends its turn;
+2. the epic lead, notified (`SendMessage … notify_when_idle` or a Monitor on the journal), asks you
+   with AskUserQuestion in the epic session;
+3. it sends your answer to the ticket session by name; the ticket session journals it (`you done`)
+   and goes on.
+
+Left to measure on the first real epic: the cost of one session per ticket.
