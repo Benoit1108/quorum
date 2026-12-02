@@ -17,7 +17,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
-ARCHIVE_CALL = re.compile(r"(?:archive\.py|quorum-archive)\s+(?:--archive\s+\S+\s+)?(new|event|close)\s+(.+)")
+# The command quotes the script path (`python3 "$Q/archive.py" event …`): the closing quote is allowed.
+ARCHIVE_CALL = re.compile(r"(?:archive\.py|quorum-archive)[\"']?\s+(?:--archive\s+\S+\s+)?(new|event|close)\s+(.+)")
 
 
 def other_call(command: str, commands: list[str]) -> tuple[str, list[str]] | None:

@@ -90,7 +90,7 @@ class SessionHookTest(unittest.TestCase):
     def test_attach_journal_detach(self):
         base = {"session_id": "s1", "cwd": self.tmp.name}
         self.run_hook({**base, "hook_event_name": "PostToolUse",
-                       "tool_input": {"command": 'scripts/archive.py event ACME-7 dev lead start "dev: tester first"'}})
+                       "tool_input": {"command": 'python3 "$Q/archive.py" event ACME-7 dev lead start "dev: tester first"'}})
         self.assertEqual((self.archive_dir / "sessions" / "s1").read_text(), "ACME-7")
         self.assertEqual((self.pointers / "s1").read_text(), str(self.archive_dir / "subjects" / "ACME-7"))
         self.run_hook({**base, "hook_event_name": "SubagentStart", "agent_type": "quorum:tester", "agent_id": "t1"})
