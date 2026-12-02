@@ -13,11 +13,29 @@ export type Event = {
   auto?: boolean
 }
 
-/** What the pane read last: the subject directory attached to the session and its events. */
-export type Snapshot = { dir: string | null; key: string | null; events: Event[]; at: number }
+/** One ticket of an epic as the pane shows it: its entry in the epic, its own subject and journal. */
+export type Child = {
+  key: string
+  order: number
+  status: string
+  title: string
+  phase: string
+  /** What its session waits for (a question, a permission), or null. */
+  waiting: string | null
+  /** Roles running in its session now. */
+  running: string[]
+  session: string
+  mr: string
+}
+
+/** An epic attached to the session: its title and its tickets in order. */
+export type Epic = { title: string; children: Child[] }
+
+/** What the pane read last: the subject directory attached to the session, its events, and the epic it is. */
+export type Snapshot = { dir: string | null; key: string | null; events: Event[]; at: number; epic: Epic | null }
 
 /** Folded or unfolded sections. */
-export type Sections = { roles: boolean; checks: boolean; journal: boolean }
+export type Sections = { roles: boolean; checks: boolean; journal: boolean; tickets?: boolean }
 
 declare module 'claude-code' {
   interface PluginState {

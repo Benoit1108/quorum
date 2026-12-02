@@ -1,21 +1,22 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Event, Sections } from '../types'
+import type { Child, Epic, Event, Sections } from '../types'
 
 // Pane beside the chat for the quorum ticket of this session. It only reads:
 //   ~/.local/share/quorum/sessions/<session_id>  → the subject directory (written by hooks/session.py)
 //   <subject directory>/journal.jsonl              → the journal (archive.py and the role hooks)
 // It opens by itself once per ticket; /quorum-panel opens it by hand. Colors are theme keys, so the
-// pane follows each person's theme.
+// pane follows each person's theme. On an epic it lists the epic's tickets, read from their sibling
+// subject directories, with what each ticket's background session waits for and how to open it.
 
 const PANE = 'quorum-panel'
-const TITLE = 'Ticket'
+const TITLE = 'quorum'
 const PERIOD_MS = 2000
 const COLUMNS = 46
 
 const snapshot = atom({ plugin: 'quorum-panel', key: 'snapshot' } as const,
-  { dir: null, key: null, events: [], at: 0 }, { shape: 'snapshot-1' })
+  { dir: null, key: null, events: [], at: 0, epic: null }, { shape: 'snapshot-2' })
 const sections = atom({ plugin: 'quorum-panel', key: 'sections' } as const,
   { roles: true, checks: true, journal: true }, { shape: 'sections-1' })
 const unfolded = atom({ plugin: 'quorum-panel', key: 'unfolded' } as const, null, { shape: 'unfolded-1' })
@@ -76,11 +77,40 @@ export function card(note: string): [string, string] {
   return i > 0 ? [note.slice(0, i), note.slice(i + 2)] : ['check', note]
 }
 
+/** One ticket of an epic from its entry in the epic, its subject.json and its journal. */
+export function child(entry: { key: string; order: number; status: string; session?: string; mr?: string },
+  subject: { title?: string; phase?: string } | null, events: Event[]): Child {
+  const v = analyse(events)
+  return {
+    key: entry.key, order: entry.order, status: entry.status, title: subject?.title ?? '', phase: subject?.phase ?? '',
+    waiting: v.closed ? null : v.waiting?.note ?? null, running: v.roles.filter(r => r.running).map(r => r.name),
+    session: entry.session ?? '', mr: entry.mr ?? '',
+  }
+}
+
 export const span = (s: number) =>
   s < 60 ? `${Math.max(0, Math.round(s))} s` : s < 3600 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)} h ${String(Math.round((s % 3600) / 60)).padStart(2, '0')}`
 const clock = (e: Event) => e.ts.slice(11, 16)
 const cut = (s: string, n: number) => (n <= 0 ? '' : s.length > n ? s.slice(0, Math.max(0, n - 1)) + '…' : s)
 const gap = (n: number, ...parts: string[]) => ' '.repeat(Math.max(1, n - parts.reduce((s, p) => s + p.length, 0)))
+
+async function readJson($: EngineInterface, path: string): Promise<any> {
+  try { return JSON.parse(await $.fs.read(path)) } catch { return null }
+}
+
+/** The epic this subject directory is, with its tickets; null for a ticket. */
+async function readEpic($: EngineInterface, dir: string): Promise<Epic | null> {
+  const subject = await readJson($, `${dir}/subject.json`)
+  if (subject?.kind !== 'epic') return null
+  const parent = dir.split('/').slice(0, -1).join('/')
+  const children: Child[] = []
+  for (const entry of subject.children ?? []) {
+    let events: Event[] = []
+    try { events = parse(await $.fs.read(`${parent}/${entry.key}/journal.jsonl`)) } catch { events = [] }
+    children.push(child(entry, await readJson($, `${parent}/${entry.key}/subject.json`), events))
+  }
+  return { title: subject.title ?? '', children }
+}
 
 async function refresh($: EngineInterface) {
   const home = (await $.env.get('HOME')) ?? ''
@@ -92,10 +122,12 @@ async function refresh($: EngineInterface) {
     try { events = parse(await $.fs.read(`${dir}/journal.jsonl`)) } catch { events = [] }
   }
   const key = dir ? dir.split('/').at(-1) ?? null : null
+  const epic = dir ? await readEpic($, dir) : null
   const before = await read($, snapshot)
   const same = before.dir === dir && before.events.length === events.length && before.events.at(-1)?.ts === events.at(-1)?.ts
+    && JSON.stringify(before.epic) === JSON.stringify(epic)
   const ticking = dir && analyse(events).roles.some(r => r.running)
-  if (!same || ticking) await update($, snapshot, () => ({ dir, key, events, at: Date.now() }))
+  if (!same || ticking) await update($, snapshot, () => ({ dir, key, events, at: Date.now(), epic }))
 
   // Opens by itself once per ticket: closed by you, it stays closed.
   if (key && (await read($, autoOpened)) !== key) {
@@ -122,7 +154,7 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Text, Button } = $.ui.resolve(e)
-    const { key, events, at } = await read($, snapshot)
+    const { key, events, at, epic } = await read($, snapshot)
     const s = await read($, sections)
     const open = await read($, unfolded)
     const width = e.props.bodyColumns ?? COLUMNS
@@ -140,6 +172,84 @@ export const register: Register = on => {
       )
     }
 
+    const epicView = (v: View) => {
+      const kids = epic?.children ?? []
+      const delivered = kids.filter(c => c.status === 'delivered').length
+      const counted = kids.filter(c => c.status !== 'skipped').length
+      const head = `${delivered}/${counted} delivered`
+      const elapsed = v.start ? span(nowS - v.start) : ''
+      const filled = counted ? Math.round((W * delivered) / counted) : 0
+      const mark: Record<string, [string, string]> = {
+        delivered: ['✓ ', C.done], running: ['● ', C.running], waiting: ['! ', C.waiting], blocked: ['✗ ', C.blocked],
+        skipped: ['– ', C.faint], pending: ['○ ', C.faint],
+      }
+      return (
+        <Box flexDirection="column" gap={1} {...frame}>
+          <Box flexDirection="column">
+            <Text>
+              <Text color={C.dim} bold>EPIC </Text>
+              <Text color={C.text} bold>{key}  </Text>
+              <Text color={C.dim}>{head}{gap(W, 'EPIC ', key ?? '', '  ', head, elapsed)}{elapsed}</Text>
+            </Text>
+            {epic?.title ? <Text color={C.dim}>{cut(epic.title, W)}</Text> : null}
+            <Text>
+              <Text color={C.done}>{'━'.repeat(filled)}</Text>
+              <Text color={C.faint}>{'╌'.repeat(W - filled)}</Text>
+            </Text>
+          </Box>
+
+          {v.waiting && (
+            <Box flexDirection="column">
+              <Text color={v.waiting.state === 'waiting' ? C.waiting : C.blocked} bold>{v.waiting.state === 'waiting' ? 'YOUR TURN' : 'BLOCKED'}</Text>
+              <Text color={C.text}>{cut(v.waiting.note, W * 3)}</Text>
+            </Box>
+          )}
+
+          <Box flexDirection="column">
+            {section('tickets', 'Tickets', 'phase · merge request')}
+            {s.tickets !== false && kids.length === 0 && <Text color={C.dim}>No ticket planned yet.</Text>}
+            {s.tickets !== false && kids.map(c => {
+              const waits = c.waiting && c.status !== 'delivered' && c.status !== 'skipped'
+              const [icon, tone] = waits ? mark.waiting! : mark[c.status] ?? mark.pending!
+              const phase = PHASES.find(([p]) => p === c.phase)?.[1] ?? ''
+              const right = c.status === 'delivered' ? c.mr : c.status === 'running' || waits ? [phase, ...c.running].filter(Boolean).join(' · ') : c.status
+              const name = `${c.order} ${c.key}`
+              const room = W - 2 - name.length - 1 - right.length - 1
+              return (
+                <Box flexDirection="column">
+                  <Button key={`ticket-${c.key}`} plain onPress={() => { void update($, unfolded, x => (x === c.key ? null : c.key)) }}>
+                    <Text color={tone}>{icon}</Text>
+                    <Text color={c.status === 'running' ? C.running : C.text} bold={c.status === 'running'}>{name} </Text>
+                    <Text color={C.dim}>{cut(c.title, room).padEnd(Math.max(0, room))} </Text>
+                    <Text color={waits ? C.waiting : C.dim}>{right}</Text>
+                  </Button>
+                  {waits && <Box paddingLeft={2}><Text color={C.waiting}>{cut(c.waiting ?? '', W * 2)}</Text></Box>}
+                  {(waits || open === c.key) && c.session && (
+                    <Box paddingLeft={2}><Text color={C.dim}>claude attach "{c.session}"</Text></Box>
+                  )}
+                  {open === c.key && c.title && <Box paddingLeft={2}><Text color={C.text}>{c.title}</Text></Box>}
+                </Box>
+              )
+            })}
+          </Box>
+
+          <Box flexDirection="column">
+            {section('journal', 'Journal')}
+            {s.journal && v.recent.map(r => {
+              const label = `${r.who} ${r.state}`
+              return (
+                <Text>
+                  <Text color={C.faint}>{clock(r)} </Text>
+                  <Text color={r.who === 'lead' ? C.lead : C.text} bold={r.who === 'you'}>{label}</Text>
+                  <Text color={C.dim}>{r.note ? cut(` · ${r.note}`, W - 6 - label.length) : ''}</Text>
+                </Text>
+              )
+            })}
+          </Box>
+        </Box>
+      )
+    }
+
     if (!key) {
       return (
         <Box flexDirection="column" gap={1} {...frame}>
@@ -151,6 +261,7 @@ export const register: Register = on => {
     }
 
     const v = analyse(events)
+    if (epic) return epicView(v)
     const status = v.closed ? 'done' : v.waiting ? (v.waiting.state === 'blocked' ? 'blocked' : 'waiting') : 'running'
     const color = C[status]
     const phaseName = v.closed ? 'Shipped' : v.phase >= 0 ? PHASES[v.phase]?.[1] ?? '' : 'Starting'
