@@ -97,6 +97,15 @@ expanded below with its phase and roles. The panel still only reads files.
 
 ## Spike before building
 
+Found so far (2026-12-02):
+- `claude --bg` refuses a workspace that was never trusted interactively ("Workspace not trusted"):
+  the doctor must check the project is trusted.
+- In auto mode, the classifier denies a session that starts another autonomous session: the epic
+  lead needs an explicit permission rule (`Bash(claude --bg:*)`), documented in the README and
+  checked by the doctor.
+
+Still to test:
+
 1. `claude --bg` from a session: plugins and hooks loaded, subagents allowed, permission mode kept.
 2. A question in a background session: does it wait, and can `--resume` with a message answer it?
 3. Cost: one ticket session per ticket instead of one session for the epic.
