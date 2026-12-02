@@ -5,7 +5,7 @@ A team of Claude Code agents that carries a ticket from refinement to merge requ
 tests, the static analysis and the diff before the next step, and two human checkpoints frame the
 work (the refined ticket, then the delivery).
 
-> Status: phases 0 to 4 of the [roadmap](ROADMAP.md) are built; the team is being proven on two real
+> Status: phases 0 to 4 and 6 (epics) of the [roadmap](ROADMAP.md) are built; the team is being proven on two real
 > projects before a first release.
 
 ## How it works
@@ -29,7 +29,8 @@ you ──▶ /quorum ACME-123 ──▶ the lead (your session)
 | Skills | 7 skills | `mr`, `chain`, `pipeline`, `rebase`, `review`, `rework`, `tracker` |
 | Guards | hooks | git guard, end-of-turn checks, automatic journal of the roles, notifications, rule sync |
 | Archive | local files | one directory per ticket: schema-checked state, journal, every role's report |
-| Panel | a mod | reads the archive and shows phase, roles, checks and journal beside the chat; it drives nothing |
+| Epics | the same command | the whole epic refined first, then each ticket run in its own background session; the lead relays their questions |
+| Panel | a mod | reads the archive and shows phase, roles, checks and journal beside the chat — for an epic, its tickets and what each waits for; it drives nothing |
 | Adapters | `scripts/forge_cli.py` | GitLab and GitHub behind one normalised interface that never publishes a review |
 | Project pack | your files, outside this repository | configuration, knowledge (guides, rules, decisions), per-role and per-skill addenda |
 
@@ -91,10 +92,19 @@ holds a module guide, a mechanism guide and a rule.
 
 ```
 /quorum ACME-123            run the team on a ticket
+/quorum ACME-100            run a whole epic, ticket after ticket
 /quorum ACME-123 rework     handle the human review of its merge request
 /quorum-panel               reopen the panel
 /quorum-doctor              check the setup
 ```
+
+**An epic** ([design](docs/design/epics.md)): the lead lists its tickets, you choose the order, the
+whole epic is refined (checkpoint 1 per ticket), then each ticket runs to its merge request in its own
+background session (`claude --bg`, named `quorum <KEY>`), the next one starting as soon as the
+previous one is delivered. Every question and checkpoint 2 of a ticket comes back to you in the epic's
+session; `claude agents` lists the ticket sessions and `claude attach "quorum <KEY>"` opens one. Two
+prerequisites, checked by the doctor: the project was trusted once in an interactive session, and
+`"Bash(claude --bg:*)"` is in `permissions.allow` of `~/.claude/settings.json`.
 
 The skills also work on their own: open a merge request (`mr`), see the branch chain (`chain`),
 diagnose a red pipeline (`pipeline`), rebase all your branches (`rebase`), review someone else's
@@ -114,6 +124,9 @@ Read this before installing. A plugin runs with your permissions.
     removing only the files it installed itself;
   - at the end of a turn, `end_of_turn.py` **runs the commands of your configuration** (`checks.*`) on
     the files you touched. Only commands you wrote in your own configuration are run.
+- **Epics start Claude Code sessions**: for an epic, the lead runs `claude --bg` once per ticket. Each
+  is a full session with your permissions and default permission mode, running in the background
+  until it delivers its ticket; the lead sends it your answers as cross-session messages.
 - **Network**: the forge CLI you configured (`glab`, `gh`) for reads, and for the writes listed below;
   `ntfy` only if you configure a topic file. Nothing else.
 - **Writes outside your machine**, always after your explicit go in the conversation: commits and

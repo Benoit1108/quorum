@@ -1,6 +1,6 @@
 # Epics
 
-Status: design, decisions of 2026-12-02. Not built yet.
+Status: built 2026-12-02 (archive, command, hook, panel, doctor); waits for its first real epic.
 
 `/quorum ACME-100` on an epic: the team finds its tickets, you choose their order, the whole epic is
 refined, then every ticket runs to its merge request one after the other, each in its own session,
@@ -37,24 +37,29 @@ with a summary per ticket and a closing report for the epic.
 
 ```
 subjects/ACME-100/            kind: epic
-  subject.json                children: [{key, order, status, branch, mr, session}], plan
-  journal.jsonl               epic events: frame, refine, ticket started / delivered / blocked
-  decisions.md                cross-ticket decisions, given to every role's brief
+  subject.json                children: [{key, order, status, dependsOn, branch, mr, session}]
+  journal.jsonl               epic events: frame, refine, run (ticket started / delivered / blocked), close
+  plan.md                     order, branch chain, base, scope policy (checkpoint 0)
+  decisions.md                cross-ticket decisions, read by every ticket session
   steps/                      analysts' reports of the refinement
   summary.md                  the closing report
-subjects/ACME-101/            kind: ticket, epic: ACME-100 (field already in the schema)
-  ...                         as today, plus summary.md written at the end of ship
+subjects/ACME-101/            kind: ticket, epic: ACME-100
+  criteria.md                 its validated criteria (checkpoint 1)
+  question.md                 while its session waits for an answer
+  summary.md                  written at the end of ship
 ```
 
-- `subject.schema.json`: `kind` (`ticket` default, `epic`), `children`, `plan`.
-- `archive.py`: `new --kind epic`, `child add|set`, `next <EPIC>` (first child not delivered whose
-  dependencies are), `show` prints the subject directory.
+- `subject.schema.json`: `kind` (`ticket` default, `epic`), `children`; phases `run` and `close`.
+- `archive.py`: `new --kind epic`, `new --epic`, `child <EPIC> <KEY> [--order --status --depends
+  --branch --mr --session]`, `next <EPIC>` (the ticket in progress, else the first pending one whose
+  dependencies are delivered; exit 1 with the reason), `path <KEY>`.
+- The epic lead journals on the epic only: an `archive.py` call on a ticket would attach its session,
+  and its panel, to that ticket.
 
 ## Tracker
 
 - Configuration `tracker.children`: how to list an epic's tickets. Jira: a JQL template
-  (`parent = {key}`); GitHub: sub-issues. The `tracker` skill lists them with status, links and
-  whether they look refined (criteria present).
+  (default `parent = {key}`); GitHub: sub-issues. The `tracker` skill lists them.
 - Dependencies come from the tracker links (`blocks`) plus what the analysts find; the order
   proposal says which is which.
 
@@ -63,15 +68,16 @@ subjects/ACME-101/            kind: ticket, epic: ACME-100 (field already in the
 The epic lead starts each ticket as a full Claude Code session in the background:
 
 ```sh
-claude --bg --name "quorum ACME-101" --permission-mode <the user's mode> \
-  "/quorum ACME-101 dev --epic ACME-100"
+claude --bg --name "quorum ACME-101" "/quorum:quorum ACME-101 dev --epic ACME-100"
 ```
 
-- It loads the same plugins, hooks and rules: guards and journal work as in any session.
-- Its brief is the archive: validated criteria, frozen base (the previous ticket's branch head),
-  `decisions.md`, the epic's scope policy. It does not ask what the epic already settled.
-- Its session id goes into the child entry; the panel and `claude attach` find it.
-- The epic lead follows the child's journal (Monitor on `journal.jsonl`), not its conversation.
+- It loads the same plugins, hooks and rules: guards and journal work as in any session. It inherits
+  the default permission mode, which must be the epic session's for messages to pass.
+- It reads what is settled (`plan.md`, `decisions.md`, `criteria.md`) and does not ask it again.
+- The epic lead follows it with `SendMessage … notify_when_idle`: told each time it stops (a question,
+  delivered, blocked, exited).
+- The session hook writes what a ticket session waits for (a permission, an answer) to its journal
+  (`session waits: …`, once per wait): the panel shows it with `claude attach "quorum <KEY>"`.
 
 ### Talking to you
 
