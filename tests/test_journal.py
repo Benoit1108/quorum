@@ -111,6 +111,22 @@ class SessionHookTest(unittest.TestCase):
         self.run_hook({**base, "tool_input": {"command": "team-journal ACME-7 --fin"}})
         self.assertFalse((self.archive_dir / "sessions" / "s2").exists())
 
+    def test_a_ticket_of_an_epic_journals_what_its_session_waits_for_once(self):
+        base = {"session_id": "s3", "cwd": self.tmp.name}
+        self.run_hook({**base, "hook_event_name": "PostToolUse",
+                       "tool_input": {"command": 'python3 "$Q/archive.py" event ACME-7 dev lead start "dev"'}})
+        self.run_hook({**base, "hook_event_name": "Notification", "message": "Claude needs your permission to use Bash"})
+        journal_file = self.archive_dir / "subjects" / "ACME-7" / "journal.jsonl"
+        self.assertEqual(journal_file.read_text(), "")  # not in an epic: nothing written
+        archive = Archive(self.archive_dir)
+        ticket = archive.load("ACME-7"); ticket["epic"] = "ACME-100"; archive.save(ticket)
+        for _ in range(2):
+            self.run_hook({**base, "hook_event_name": "Notification", "message": "Claude needs your permission to use Bash"})
+        events = [json.loads(line) for line in journal_file.read_text().splitlines()]
+        self.assertEqual([(e["state"], e["note"]) for e in events],
+                         [("waiting", "session waits: Claude needs your permission to use Bash")])
+        self.assertTrue(events[-1]["auto"])
+
 
 if __name__ == "__main__":
     unittest.main()

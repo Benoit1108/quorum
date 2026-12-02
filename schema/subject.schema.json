@@ -1,40 +1,194 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Benoit1108/quorum/schema/subject.schema.json",
-  "title": "quorum subject (one ticket in the archive)",
+  "title": "quorum subject (one ticket or one epic in the archive)",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema", "key", "status", "phase", "createdAt", "updatedAt"],
+  "required": [
+    "schema",
+    "key",
+    "status",
+    "phase",
+    "createdAt",
+    "updatedAt"
+  ],
   "properties": {
-    "schema": { "const": 1 },
-    "key": { "type": "string", "minLength": 1 },
-    "title": { "type": "string" },
-    "url": { "type": "string" },
-    "status": { "enum": ["open", "active", "waiting", "blocked", "done"] },
-    "phase": { "enum": ["frame", "refine", "dev", "review", "ship", "rework"] },
-    "base": {
-      "type": "object", "additionalProperties": false, "required": ["branch", "sha"],
-      "properties": { "branch": { "type": "string" }, "sha": { "type": "string", "pattern": "^[0-9a-f]{7,40}$" } }
+    "schema": {
+      "const": 1
     },
-    "descriptionDigest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
-    "epic": { "type": ["string", "null"] },
+    "key": {
+      "type": "string",
+      "minLength": 1
+    },
+    "kind": {
+      "enum": [
+        "ticket",
+        "epic"
+      ],
+      "default": "ticket"
+    },
+    "title": {
+      "type": "string"
+    },
+    "url": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "open",
+        "active",
+        "waiting",
+        "blocked",
+        "done"
+      ]
+    },
+    "phase": {
+      "enum": [
+        "frame",
+        "refine",
+        "dev",
+        "review",
+        "ship",
+        "rework",
+        "run",
+        "close"
+      ],
+      "description": "run and close are an epic's: its tickets running one after the other, then its closing report."
+    },
+    "base": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "branch",
+        "sha"
+      ],
+      "properties": {
+        "branch": {
+          "type": "string"
+        },
+        "sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{7,40}$"
+        }
+      }
+    },
+    "descriptionDigest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "epic": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "children": {
+      "type": "array",
+      "description": "An epic's tickets, in the order they run.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "order",
+          "status"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "order": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "running",
+              "waiting",
+              "blocked",
+              "delivered",
+              "skipped"
+            ]
+          },
+          "dependsOn": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Tickets that must be delivered first."
+          },
+          "branch": {
+            "type": "string"
+          },
+          "mr": {
+            "type": "string",
+            "description": "Merge or pull request reference or URL."
+          },
+          "session": {
+            "type": "string",
+            "description": "Name of the background session that runs the ticket."
+          }
+        }
+      }
+    },
     "links": {
       "type": "array",
       "items": {
-        "type": "object", "additionalProperties": false, "required": ["type", "key"],
-        "properties": { "type": { "enum": ["blocks", "blocked-by", "relates-to", "follows"] }, "key": { "type": "string" } }
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "key"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "blocks",
+              "blocked-by",
+              "relates-to",
+              "follows"
+            ]
+          },
+          "key": {
+            "type": "string"
+          }
+        }
       }
     },
     "checks": {
       "type": "object",
       "description": "Latest result per label, as re-run by the lead.",
       "additionalProperties": {
-        "type": "object", "additionalProperties": false, "required": ["value", "ok", "at"],
-        "properties": { "value": { "type": "string" }, "ok": { "type": "boolean" }, "at": { "type": "string" } }
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "value",
+          "ok",
+          "at"
+        ],
+        "properties": {
+          "value": {
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "at": {
+            "type": "string"
+          }
+        }
       }
     },
-    "createdAt": { "type": "string" },
-    "updatedAt": { "type": "string" },
-    "closedAt": { "type": "string" }
+    "createdAt": {
+      "type": "string"
+    },
+    "updatedAt": {
+      "type": "string"
+    },
+    "closedAt": {
+      "type": "string"
+    }
   }
 }

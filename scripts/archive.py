@@ -3,17 +3,23 @@
 
 Layout (root = the project's `archive`, default ~/.local/share/quorum/<project>):
   current.json                       the ticket in progress, read by the panel
-  subjects/<KEY>/subject.json        state of the ticket (schema/subject.schema.json)
+  subjects/<KEY>/subject.json        state of the ticket or epic (schema/subject.schema.json)
   subjects/<KEY>/journal.jsonl       one event per line: phases, roles, checks, waits
 
+An epic is a subject of kind `epic` whose `children` are its tickets, in the order they run; each
+ticket's own subject names its epic.
+
 Commands (all take --archive DIR to bypass the configuration):
-  new <KEY> [--title T] [--url U] [--base-branch B --base-sha S] [--if-missing]
+  new <KEY> [--title T] [--url U] [--base-branch B --base-sha S] [--kind ticket|epic] [--epic E] [--if-missing]
   event <KEY> <phase> <who> <state> <note> [--agent-id ID] [--model M] [--duration S] [--auto]
   check <KEY> <label> <value> (--ok | --ko)
   set <KEY> [--title] [--url] [--status] [--digest] [--base-branch --base-sha] [--epic] [--link TYPE:KEY]
+  child <EPIC> <KEY> [--order N] [--status S] [--depends K,K] [--branch B] [--mr M] [--session NAME]
+  next <EPIC>                        the ticket to work on: the one in progress, else the first pending
+                                     one whose dependencies are delivered; exit 1 when none
   close <KEY>
   current [<KEY> | --clear]
-  show <KEY> | list | validate | digest   (digest reads stdin, prints sha256:<hex>)
+  show <KEY> | path <KEY> | list | validate | digest   (digest reads stdin, prints sha256:<hex>)
 """
 from __future__ import annotations
 
@@ -27,7 +33,10 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-PHASES = ("frame", "refine", "dev", "review", "ship", "rework")
+PHASES = ("frame", "refine", "dev", "review", "ship", "rework", "run", "close")
+CHILD_STATUSES = ("pending", "running", "waiting", "blocked", "delivered", "skipped")
+IN_PROGRESS = ("running", "waiting", "blocked")
+FINISHED = ("delivered", "skipped")
 STATES = ("start", "done", "waiting", "blocked", "check")
 STATUS_OF_STATE = {"waiting": "waiting", "blocked": "blocked"}
 SCHEMA = Path(__file__).resolve().parent.parent / "schema" / "subject.schema.json"
@@ -66,7 +75,8 @@ class Archive:
         subject["updatedAt"] = now()
         write_json(self.dir(subject["key"]) / "subject.json", subject)
 
-    def new(self, key: str, title: str | None, url: str | None, base: dict | None, if_missing: bool) -> dict:
+    def new(self, key: str, title: str | None, url: str | None, base: dict | None, if_missing: bool,
+            kind: str = "ticket", epic: str | None = None) -> dict:
         path = self.dir(key) / "subject.json"
         if path.is_file():
             if if_missing:
@@ -81,6 +91,11 @@ class Archive:
             subject["url"] = url
         if base:
             subject["base"] = base
+        if kind == "epic":
+            subject["kind"] = "epic"
+            subject["children"] = []
+        if epic:
+            subject["epic"] = epic
         self.save(subject)
         (self.dir(key) / "journal.jsonl").touch()
         return subject
@@ -107,6 +122,54 @@ class Archive:
         self.save(subject)
         self.set_current(key, phase, state)
         return event
+
+    def child(self, epic: str, key: str, order: int | None = None, status: str | None = None,
+              depends: list[str] | None = None, **fields: str | None) -> dict:
+        """Add or update one ticket of an epic; the ticket's own subject, when it exists, names the epic."""
+        subject = self.load(epic)
+        if subject.get("kind") != "epic":
+            raise SystemExit(f"{epic} is not an epic (archive.py new {epic} --kind epic)")
+        if status is not None and status not in CHILD_STATUSES:
+            raise SystemExit(f"unknown status: {status} ({', '.join(CHILD_STATUSES)})")
+        children = subject.setdefault("children", [])
+        entry = next((c for c in children if c["key"] == key), None)
+        if entry is None:
+            entry = {"key": key, "order": order or len(children) + 1, "status": status or "pending"}
+            children.append(entry)
+        if order is not None:
+            entry["order"] = order
+        if status is not None:
+            entry["status"] = status
+        if depends is not None:
+            entry["dependsOn"] = depends
+        entry.update({k: v for k, v in fields.items() if v is not None})
+        children.sort(key=lambda c: c["order"])
+        self.save(subject)
+        if (self.dir(key) / "subject.json").is_file():
+            ticket = self.load(key)
+            if ticket.get("epic") != epic:
+                ticket["epic"] = epic
+                self.save(ticket)
+        return entry
+
+    def next(self, epic: str) -> tuple[str | None, str]:
+        """The ticket to work on, and why; None when nothing can run."""
+        children = sorted(self.load(epic).get("children", []), key=lambda c: c["order"])
+        for c in children:
+            if c["status"] in IN_PROGRESS:
+                return c["key"], f"in progress ({c['status']})"
+        done = {c["key"] for c in children if c["status"] in FINISHED}
+        waiting_on = []
+        for c in children:
+            if c["status"] != "pending":
+                continue
+            missing = [d for d in c.get("dependsOn", []) if d not in done]
+            if not missing:
+                return c["key"], "next pending ticket"
+            waiting_on.append(f"{c['key']} waits for {', '.join(missing)}")
+        if waiting_on:
+            return None, "; ".join(waiting_on)
+        return None, "every ticket is delivered or skipped" if children else "the epic has no ticket"
 
     def check(self, key: str, label: str, value: str, ok: bool) -> None:
         subject = self.load(key)
@@ -166,6 +229,13 @@ def main(argv: list[str]) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     p = sub.add_parser("new"); p.add_argument("key"); p.add_argument("--title"); p.add_argument("--url")
     p.add_argument("--base-branch"); p.add_argument("--base-sha"); p.add_argument("--if-missing", action="store_true")
+    p.add_argument("--kind", choices=("ticket", "epic"), default="ticket"); p.add_argument("--epic")
+    p = sub.add_parser("child"); p.add_argument("epic"); p.add_argument("key"); p.add_argument("--order", type=int)
+    p.add_argument("--status"); p.add_argument("--depends")
+    for name in ("--branch", "--mr", "--session"):
+        p.add_argument(name)
+    sub.add_parser("next").add_argument("epic")
+    sub.add_parser("path").add_argument("key")
     p = sub.add_parser("event")
     for name in ("key", "phase", "who", "state", "note"):
         p.add_argument(name)
@@ -187,7 +257,18 @@ def main(argv: list[str]) -> int:
     archive = Archive(root_from(args))
     if args.command == "new":
         base = {"branch": args.base_branch, "sha": args.base_sha} if args.base_sha else None
-        archive.new(args.key, args.title, args.url, base, args.if_missing)
+        archive.new(args.key, args.title, args.url, base, args.if_missing, args.kind, args.epic)
+    elif args.command == "child":
+        depends = [d for d in args.depends.split(",") if d] if args.depends is not None else None
+        archive.child(args.epic, args.key, args.order, args.status, depends,
+                      branch=args.branch, mr=args.mr, session=args.session)
+    elif args.command == "next":
+        key, why = archive.next(args.epic)
+        print(f"{key}\t{why}" if key else why)
+        return 0 if key else 1
+    elif args.command == "path":
+        archive.load(args.key)
+        print(archive.dir(args.key))
     elif args.command == "event":
         archive.event(args.key, args.phase, args.who, args.state, args.note,
                       agent_id=args.agent_id, model=args.model, duration_s=args.duration, auto=args.auto)

@@ -5,7 +5,8 @@
                               `archive.py close <KEY>` detaches it; a `waiting` or `blocked` event
                               notifies the user.
   SubagentStart / Stop        journal every quorum role of the attached ticket (scripts/journal.py).
-  Notification                Claude waits for you in an attached session: desktop notification.
+  Notification                Claude waits for you in an attached session: desktop notification;
+                              for a ticket of an epic, a `waiting` event in its journal too.
   SessionStart                copy the pack's path-scoped rules into the repository (scripts/rules_sync.py).
 Silent outside a configured project; never blocks the session on its own failure.
 """
@@ -32,6 +33,20 @@ def other_call(command: str, commands: list[str]) -> tuple[str, list[str]] | Non
             verb = "close" if any(a in ("--fin", "--close", "close") for a in args[1:]) else "event"
             return verb, args
     return None
+
+
+def wait_in_journal(archive, key: str, message: str) -> None:
+    """A ticket run by an epic lives in a background session nobody watches: what it waits for
+    (an answer, a permission) goes to its journal, where the epic's panel shows it. Once per wait."""
+    subject = archive.load(key)
+    if not subject.get("epic"):
+        return
+    note = f"session waits: {message or 'input needed'}"
+    lines = (archive.dir(key) / "journal.jsonl").read_text().splitlines()
+    last = json.loads(lines[-1]) if lines else {}
+    if last.get("state") == "waiting" and last.get("note") == note:
+        return
+    archive.event(key, subject["phase"], "lead", "waiting", note, auto=True)
 
 
 def handle(payload: dict) -> None:
@@ -87,7 +102,9 @@ def handle(payload: dict) -> None:
     if not key:
         return
     if event == "Notification":
-        notify.send(config.get("notify", {}), key, "Claude is waiting", payload.get("message") or "")
+        message = payload.get("message") or ""
+        notify.send(config.get("notify", {}), key, "Claude is waiting", message)
+        wait_in_journal(archive, key, message)
         return
     agent_type = payload.get("agent_type") or ""
     aliases = config.get("aliases", {}) or {}
