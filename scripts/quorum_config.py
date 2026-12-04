@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import pylib  # noqa: F401,E402 — quorum's private library folder on sys.path
 import yaml
 
 PROJECTS_MAP = Path("~/.config/quorum/projects.yaml").expanduser()

@@ -48,7 +48,21 @@ def wait_in_journal(archive, key: str, message: str) -> None:
     archive.event(key, subject["phase"], "lead", "waiting", note, auto=True)
 
 
+def setup() -> None:
+    """First session start without PyYAML or jsonschema: install them in quorum's own folder."""
+    import pylib
+    if not pylib.missing():
+        return
+    error = pylib.install()
+    message = (f"quorum installed its Python libraries in {pylib.PYLIB}." if not error else
+               f"quorum could not install PyYAML and jsonschema ({error}). Run: "
+               f"python3 -m pip install --target {pylib.PYLIB} pyyaml jsonschema")
+    print(json.dumps({"systemMessage": message}))
+
+
 def handle(payload: dict) -> None:
+    if payload.get("hook_event_name") == "SessionStart":
+        setup()
     import journal
     import notify
     from archive import Archive

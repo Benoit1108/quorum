@@ -30,7 +30,7 @@ you ──▶ /quorum ACME-123 ──▶ the lead (your session)
 | Guards | hooks | git guard, end-of-turn checks, automatic journal of the roles, notifications, rule sync |
 | Archive | local files | one directory per ticket: schema-checked state, journal, every role's report |
 | Epics | the same command | the whole epic refined first, then each ticket run in its own background session; the lead relays their questions |
-| Panel | a mod | reads the archive and shows phase, roles, checks and journal beside the chat — for an epic, its tickets and what each waits for; it drives nothing |
+| Panel | a mod | reads the archive and shows phase, roles, checks and journal beside the chat — a role opens its transcript in the main view, or its brief and report; for an epic, its tickets and what each waits for; it writes nothing |
 | Adapters | `scripts/forge_cli.py` | GitLab and GitHub behind one normalised interface that never publishes a review |
 | Project pack | your files, outside this repository | configuration, knowledge (guides, rules, decisions), per-role and per-skill addenda |
 
@@ -41,21 +41,26 @@ a project lives in its pack.
 
 - Claude Code with plugin support; the panel needs a version with mods (everything else works
   without it).
-- Python 3.11+ with `PyYAML` and `jsonschema` (`pip install --user pyyaml jsonschema`): the
-  configuration is YAML validated by a JSON Schema.
+- Python 3.11+ with pip. quorum installs its two libraries (PyYAML, jsonschema) itself, once, at the
+  first session start, in `~/.local/share/quorum/pylib`: nothing touches your system Python.
 - `git`, and the CLI of your forge: `glab` for GitLab, `gh` for GitHub, authenticated.
 - Optional: `notify-send` for desktop notifications; `npx` and `codium`/`code` for the guides'
   preview style.
 
 ## Install
 
+One command, in Claude Code or a shell:
+
 ```sh
-git clone https://github.com/Benoit1108/quorum.git ~/code/quorum
-claude --plugin-dir ~/code/quorum --plugin-dir ~/code/quorum/panel   # try it in one session
+claude plugin install quorum --marketplace Benoit1108/quorum
 ```
 
-To load it in every session, add both folders to `CLAUDE_CODE_PLUGIN_DIRS` (colon-separated) in the
-`env` block of `~/.claude/settings.json`.
+It adds the marketplace, then installs the team and its panel (`quorum-panel`, a dependency). Restart
+Claude Code; the first session start installs the Python libraries. While the repository is private,
+this works for accounts that can read it, with git credentials set up for GitHub.
+
+To work on quorum itself, load it from a clone instead:
+`claude --plugin-dir ~/code/quorum --plugin-dir ~/code/quorum/panel`.
 
 ## Configure a project
 
@@ -128,14 +133,16 @@ Read this before installing. A plugin runs with your permissions.
   is a full session with your permissions and default permission mode, running in the background
   until it delivers its ticket; the lead sends it your answers as cross-session messages.
 - **Network**: the forge CLI you configured (`glab`, `gh`) for reads, and for the writes listed below;
-  `ntfy` only if you configure a topic file. Nothing else.
+  `ntfy` only if you configure a topic file; `pip` once, from PyPI, when PyYAML or jsonschema is
+  missing at a session start. Nothing else.
 - **Writes outside your machine**, always after your explicit go in the conversation: commits and
   pushes (by the lead, never by a role), merge request creation and retargeting, tracker comments and
   transitions. Reviews are only ever left as **drafts** (GitLab draft notes, GitHub pending review):
   no code path submits, approves, merges or resolves; a test fails if one appears.
 - **Secrets**: no token is read by quorum; the forge CLIs use their own login. Roles are told never to
   read secret files or copy client data from remote environments.
-- **The panel** only reads files; it runs no process and makes no network call.
+- **The panel** only reads files; it runs no process and makes no network call. A click on a role
+  switches the main view to that role's transcript, as the tasks list does.
 
 ## Develop
 

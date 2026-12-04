@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 try:
+    import pylib  # noqa: F401,E402 — quorum's private library folder on sys.path
     import yaml
     from jsonschema import Draft202012Validator
 except ImportError as error:  # pragma: no cover

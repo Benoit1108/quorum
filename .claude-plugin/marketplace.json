@@ -1,0 +1,19 @@
+{
+  "name": "quorum",
+  "owner": {
+    "name": "Benoit Bruneau"
+  },
+  "description": "quorum: a team of Claude Code agents that carries a ticket or an epic to its merge request.",
+  "plugins": [
+    {
+      "name": "quorum",
+      "source": "./",
+      "description": "The team: lead command, roles, skills, guards and archive."
+    },
+    {
+      "name": "quorum-panel",
+      "source": "./panel",
+      "description": "The pane beside the chat that follows the ticket or epic."
+    }
+  ]
+}

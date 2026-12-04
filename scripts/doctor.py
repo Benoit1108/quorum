@@ -33,11 +33,12 @@ class Report:
 
 def check(cwd: Path, report: Report) -> None:
     try:
+        import pylib  # noqa: F401,E402 — quorum's private library folder on sys.path
         import yaml  # noqa: F401
         import jsonschema  # noqa: F401
         report.line("ok", "Python dependencies: PyYAML, jsonschema")
     except ImportError as error:
-        report.line("fail", f"Python dependency missing: {error.name}", "pip install --user pyyaml jsonschema")
+        report.line("fail", f"Python dependency missing: {error.name}", "start a Claude Code session: quorum installs them in ~/.local/share/quorum/pylib; or pip install --user pyyaml jsonschema")
         return
 
     from quorum_config import ConfigError, find, load

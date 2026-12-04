@@ -196,6 +196,7 @@ class Archive:
         return sorted(p.name for p in base.iterdir() if (p / "subject.json").is_file()) if base.is_dir() else []
 
     def validate(self) -> list[str]:
+        import pylib  # noqa: F401,E402 — quorum's private library folder on sys.path
         from jsonschema import Draft202012Validator
         validator = Draft202012Validator(json.loads(SCHEMA.read_text()))
         problems = []
