@@ -140,3 +140,21 @@ test('the unfolded journal entry shows all of its note', async ($, on) => {
     await ui.unmount()
   } finally { JOURNAL.pop() }
 })
+
+test('an epic refining shows its analysts, and a GitHub key reads #n', async ($, on) => {
+  const events = [
+    { ts: '2026-12-04T12:14:00+01:00', key: '1', phase: 'refine', who: 'lead', state: 'start', note: 'analysts in parallel' },
+    { ts: '2026-12-04T12:14:10+01:00', key: '1', phase: 'refine', who: 'analyst', state: 'start', note: '', agent_id: 'x1', model: 'opus', auto: true },
+  ]
+  const epic = { title: 'Share a reading list', children: [
+    { key: '2', order: 1, status: 'pending', title: 'Share token', phase: '', waiting: null, running: [], session: '', mr: '' }] }
+  on('state.get', (_, e: any) => {
+    if (e.key === 'snapshot') return { value: { value: { shape: 'snapshot-2', value: { dir: '/a/subjects/1', key: '1', events, at: Date.parse('2026-12-04T12:15:00+01:00'), epic } }, version: 1 } }
+    return { value: { value: undefined, version: 0 } }
+  })
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect((await ui.find({ type: 'Text', text: /^EPIC #1/ }))?.text).toContain('0/1 delivered')
+  expect(await ui.find({ type: 'Button', text: /analyst.*running/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Button', text: /1 #2 Share token/ })).toBeTruthy()
+  await ui.unmount()
+})

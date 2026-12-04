@@ -222,20 +222,56 @@ export const register: Register = on => {
       )
     }
     const section = (k: keyof Sections, label: string, hint = '') => {
-      const left = `${s[k] ? '▾' : '▸'} ${label.toUpperCase()}`
+      const left = `${s[k] !== false ? '▾' : '▸'} ${label.toUpperCase()}`
       return (
-        <Button key={`section-${k}`} plain onPress={() => { void update($, sections, x => ({ ...x, [k]: !x[k] })) }}>
+        <Button key={`section-${k}`} plain onPress={() => { void update($, sections, x => ({ ...x, [k]: x[k] === false })) }}>
           <Text color={C.dim} bold>{left}</Text>
           <Text color={C.faint}>{gap(W, left, hint)}{hint}</Text>
         </Button>
       )
     }
 
-    const epicView = (v: View) => {
+    // Roles of this session: in a ticket's session, and in an epic's session while it refines.
+    const rolesBox = (v: View, detail: Awaited<ReturnType<typeof roleDetail>> | null) => {
+      const running = v.roles.filter(r => r.running).length
+      return (
+          <Box flexDirection="column">
+            {section('roles', running ? `Roles · ${running} running` : 'Roles', 'model · time')}
+            {s.roles && v.roles.length === 0 && <Text color={C.dim}>No role started yet.</Text>}
+            {s.roles && v.roles.map(r => {
+              const t = r.running ? span(nowS - r.start) : r.duration != null ? span(r.duration) : ''
+              const live = held.has(r.id)
+              const right = [r.model, t].filter(Boolean).join(' · ') + (live ? ' ↗' : '')
+              const name = `${r.name}${r.runs > 1 ? ` ×${r.runs}` : ''}`
+              const nameWidth = Math.max(10, name.length)
+              const room = W - 2 - nameWidth - 1 - right.length - 1
+              const summary = r.running ? 'running…' : r.note || 'no summary'
+              // A role Claude Code still holds opens in the main view, as from the tasks list; else it unfolds here.
+              const press = async () => {
+                if (live && !(await $.ui.view({ agentId: r.id })).deny) return
+                await update($, unfolded, x => (x === r.name ? null : r.name))
+              }
+              return (
+                <Box flexDirection="column">
+                  <Button key={`role-${r.name}`} plain onPress={() => { void press() }}>
+                    <Text color={r.running ? C.running : C.done}>{r.running ? '● ' : '✓ '}</Text>
+                    <Text color={r.running ? C.running : C.text} bold={r.running || r.id === viewing}>{name.padEnd(nameWidth)} </Text>
+                    <Text color={r.running ? C.running : C.dim}>{cut(summary, room).padEnd(Math.max(0, room))} </Text>
+                    <Text color={C.dim}>{right}</Text>
+                  </Button>
+                  {open === r.name && detail}
+                </Box>
+              )
+            })}
+          </Box>
+      )
+    }
+    const epicView = (v: View, detail: Awaited<ReturnType<typeof roleDetail>> | null) => {
       const kids = epic?.children ?? []
       const delivered = kids.filter(c => c.status === 'delivered').length
       const counted = kids.filter(c => c.status !== 'skipped').length
-      const head = `${delivered}/${counted} delivered`
+      const shortKey = /^\d+$/.test(key ?? '') ? `#${key}` : key ?? ''
+      const head = counted ? `${delivered}/${counted} delivered` : 'tickets to plan'
       const elapsed = v.start ? span(nowS - v.start) : ''
       const filled = counted ? Math.round((W * delivered) / counted) : 0
       const mark: Record<string, [string, string]> = {
@@ -247,8 +283,8 @@ export const register: Register = on => {
           <Box flexDirection="column">
             <Text>
               <Text color={C.dim} bold>EPIC </Text>
-              <Text color={C.text} bold>{key}  </Text>
-              <Text color={C.dim}>{head}{gap(W, 'EPIC ', key ?? '', '  ', head, elapsed)}{elapsed}</Text>
+              <Text color={C.text} bold>{shortKey}  </Text>
+              <Text color={C.dim}>{head}{gap(W, 'EPIC ', shortKey, '  ', head, elapsed)}{elapsed}</Text>
             </Text>
             {epic?.title ? <Text color={C.dim}>{cut(epic.title, W)}</Text> : null}
             <Text>
@@ -272,7 +308,7 @@ export const register: Register = on => {
               const [icon, tone] = waits ? mark.waiting! : mark[c.status] ?? mark.pending!
               const phase = PHASES.find(([p]) => p === c.phase)?.[1] ?? ''
               const right = c.status === 'delivered' ? c.mr : c.status === 'running' || waits ? [phase, ...c.running].filter(Boolean).join(' · ') : c.status
-              const name = `${c.order} ${c.key}`
+              const name = `${c.order} ${/^\d+$/.test(c.key) ? '#' : ''}${c.key}`
               const room = W - 2 - name.length - 1 - right.length - 1
               return (
                 <Box flexDirection="column">
@@ -292,6 +328,7 @@ export const register: Register = on => {
             })}
           </Box>
 
+          {v.roles.length > 0 && rolesBox(v, detail)}
           <Box flexDirection="column">
             {section('journal', 'Journal')}
             {s.journal && v.recent.map((r, i) => journalEntry(r, i))}
@@ -311,16 +348,15 @@ export const register: Register = on => {
     }
 
     const v = analyse(events)
-    if (epic) return epicView(v)
+    const unfoldedRole = v.roles.find(r => r.name === open)
+    const detail = unfoldedRole ? await roleDetail(unfoldedRole) : null
+    if (epic) return epicView(v, detail)
     const status = v.closed ? 'done' : v.waiting ? (v.waiting.state === 'blocked' ? 'blocked' : 'waiting') : 'running'
     const color = C[status]
     const phaseName = v.closed ? 'Shipped' : v.phase >= 0 ? PHASES[v.phase]?.[1] ?? '' : 'Starting'
     const rank = v.phase >= 0 && !v.closed ? `  ${v.phase + 1}/${PHASES.length}` : ''
     const elapsed = v.start ? span(nowS - v.start) : ''
     const filled = v.closed ? W : v.phase < 0 ? 0 : Math.round((W * (v.phase + 0.5)) / PHASES.length)
-    const running = v.roles.filter(r => r.running).length
-    const unfoldedRole = v.roles.find(r => r.name === open)
-    const detail = unfoldedRole ? await roleDetail(unfoldedRole) : null
 
     return (
       <Box flexDirection="column" gap={1} {...frame}>
@@ -348,35 +384,7 @@ export const register: Register = on => {
           </Box>
         )}
 
-        <Box flexDirection="column">
-          {section('roles', running ? `Roles · ${running} running` : 'Roles', 'model · time')}
-          {s.roles && v.roles.length === 0 && <Text color={C.dim}>No role started yet.</Text>}
-          {s.roles && v.roles.map(r => {
-            const t = r.running ? span(nowS - r.start) : r.duration != null ? span(r.duration) : ''
-            const live = held.has(r.id)
-            const right = [r.model, t].filter(Boolean).join(' · ') + (live ? ' ↗' : '')
-            const name = `${r.name}${r.runs > 1 ? ` ×${r.runs}` : ''}`
-            const nameWidth = Math.max(10, name.length)
-            const room = W - 2 - nameWidth - 1 - right.length - 1
-            const summary = r.running ? 'running…' : r.note || 'no summary'
-            // A role Claude Code still holds opens in the main view, as from the tasks list; else it unfolds here.
-            const press = async () => {
-              if (live && !(await $.ui.view({ agentId: r.id })).deny) return
-              await update($, unfolded, x => (x === r.name ? null : r.name))
-            }
-            return (
-              <Box flexDirection="column">
-                <Button key={`role-${r.name}`} plain onPress={() => { void press() }}>
-                  <Text color={r.running ? C.running : C.done}>{r.running ? '● ' : '✓ '}</Text>
-                  <Text color={r.running ? C.running : C.text} bold={r.running || r.id === viewing}>{name.padEnd(nameWidth)} </Text>
-                  <Text color={r.running ? C.running : C.dim}>{cut(summary, room).padEnd(Math.max(0, room))} </Text>
-                  <Text color={C.dim}>{right}</Text>
-                </Button>
-                {open === r.name && detail}
-              </Box>
-            )
-          })}
-        </Box>
+        {rolesBox(v, detail)}
 
         <Box flexDirection="column">
           {section('checks', "Lead's checks", 're-run, not declared')}
