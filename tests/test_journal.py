@@ -59,6 +59,17 @@ class StartStopTest(unittest.TestCase):
         self.assertEqual(self.events()[-1]["verdict"], "missing")
         self.assertTrue(self.events()[-1]["report"].startswith("steps/02-backend"))
 
+    def test_a_background_role_report_is_read_from_its_transcript(self):
+        transcript = Path(self.tmp.name) / "agent-bg.jsonl"
+        transcript.write_text("\n".join(json.dumps(e) for e in [
+            {"type": "user", "message": {"content": "Analyse #4."}},
+            {"type": "assistant", "message": {"content": [{"type": "text", "text": "reading"}]}},
+            {"type": "assistant", "message": {"content": [{"type": "text", "text": "**Result**: 3 questions\n\n<!-- verdict: ready -->"}]}}]) + "\n")
+        journal.start(self.archive, "ACME-1", "quorum:analyst", "bg")
+        journal.stop(self.archive, "ACME-1", "quorum:analyst", "bg", "", transcript=str(transcript))
+        done = self.events()[-1]
+        self.assertEqual((done["verdict"], done["note"], done["brief"]), ("ready", "3 questions", "steps/01-analyst.brief.md"))
+
     def test_resumed_role_keeps_a_single_end(self):
         journal.start(self.archive, "ACME-1", "quorum:backend", "b1")
         journal.stop(self.archive, "ACME-1", "quorum:backend", "b1", "first report")

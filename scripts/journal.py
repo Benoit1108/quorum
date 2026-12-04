@@ -52,24 +52,36 @@ def save_report(archive: Archive, key: str, role: str, message: str, brief: str 
     return str(path.relative_to(archive.dir(key))), brief_path
 
 
-def brief_of(transcript: str | None) -> str:
-    """The brief a role received: the first user message of its own transcript."""
+def _texts(transcript: str | None, kind: str) -> list[str]:
+    """The text of every `kind` (user, assistant) message of a role's own transcript, in order."""
     if not transcript or not Path(transcript).is_file():
-        return ""
+        return []
+    out = []
     for line in Path(transcript).read_text(errors="ignore").splitlines():
         try:
             entry = json.loads(line)
         except ValueError:
             continue
-        if entry.get("type") != "user":
+        if entry.get("type") != kind:
             continue
         content = (entry.get("message") or {}).get("content")
-        if isinstance(content, str):
-            return content
-        if isinstance(content, list):
-            return "\n".join(part.get("text", "") for part in content if isinstance(part, dict) and part.get("type") == "text")
-        return ""
-    return ""
+        text = content if isinstance(content, str) else "\n".join(
+            part.get("text", "") for part in content or [] if isinstance(part, dict) and part.get("type") == "text")
+        if text.strip():
+            out.append(text)
+    return out
+
+
+def last_answer(transcript: str | None) -> str:
+    """A role's report when the hook got none (a role run in the background): its last text."""
+    texts = _texts(transcript, "assistant")
+    return texts[-1] if texts else ""
+
+
+def brief_of(transcript: str | None) -> str:
+    """The brief a role received: the first user message of its own transcript."""
+    texts = _texts(transcript, "user")
+    return texts[0] if texts else ""
 
 
 def role_of(agent_type: str, aliases: dict | None = None) -> str | None:
@@ -102,6 +114,7 @@ def stop(archive: Archive, key: str, agent_type: str, agent_id: str, message: st
         duration = int((datetime.fromisoformat(now()) - datetime.fromisoformat(began)).total_seconds()) if began else None
         phase = archive.load(key)["phase"]
         role = role_of(agent_type, aliases) or "role"
+        message = message if message.strip() else last_answer(transcript)
         report, brief = save_report(archive, key, role, message, brief_of(transcript)) if message.strip() else (None, "")
         events.append({"ts": now(), "key": key, "phase": phase, "who": role, "state": "done",
                        "note": summary(message), "agent_id": agent_id, "duration_s": duration, "auto": True,
