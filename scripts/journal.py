@@ -73,7 +73,17 @@ def _texts(transcript: str | None, kind: str) -> list[str]:
 
 
 def last_answer(transcript: str | None) -> str:
-    """A role's report when the hook got none (a role run in the background): its last text."""
+    """A role's report when the hook got none (a role run in the background): the message it handed
+    back (SubagentHandback), else its last text."""
+    if transcript and Path(transcript).is_file():
+        for line in reversed(Path(transcript).read_text(errors="ignore").splitlines()):
+            try:
+                content = (json.loads(line).get("message") or {}).get("content")
+            except ValueError:
+                continue
+            for part in content if isinstance(content, list) else []:
+                if isinstance(part, dict) and part.get("type") == "tool_use" and part.get("name") == "SubagentHandback":
+                    return str((part.get("input") or {}).get("message") or "")
     texts = _texts(transcript, "assistant")
     return texts[-1] if texts else ""
 

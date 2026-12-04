@@ -64,7 +64,10 @@ class StartStopTest(unittest.TestCase):
         transcript.write_text("\n".join(json.dumps(e) for e in [
             {"type": "user", "message": {"content": "Analyse #4."}},
             {"type": "assistant", "message": {"content": [{"type": "text", "text": "reading"}]}},
-            {"type": "assistant", "message": {"content": [{"type": "text", "text": "**Result**: 3 questions\n\n<!-- verdict: ready -->"}]}}]) + "\n")
+            {"type": "assistant", "message": {"content": [{"type": "text", "text": "I have what I need."}]}},
+            {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "SubagentHandback",
+                                                           "input": {"message": "**Result**: 3 questions\n\n<!-- verdict: ready -->"}}]}},
+            {"type": "user", "message": {"content": [{"type": "tool_result", "content": ""}]}}]) + "\n")
         journal.start(self.archive, "ACME-1", "quorum:analyst", "bg")
         journal.stop(self.archive, "ACME-1", "quorum:analyst", "bg", "", transcript=str(transcript))
         done = self.events()[-1]
