@@ -20,6 +20,7 @@ const snapshot = atom({ plugin: 'quorum-panel', key: 'snapshot' } as const,
 const sections = atom({ plugin: 'quorum-panel', key: 'sections' } as const,
   { roles: true, checks: true, journal: true }, { shape: 'sections-1' })
 const unfolded = atom({ plugin: 'quorum-panel', key: 'unfolded' } as const, null, { shape: 'unfolded-1' })
+const entry = atom({ plugin: 'quorum-panel', key: 'entry' } as const, null, { shape: 'entry-1' })
 const autoOpened = atom({ plugin: 'quorum-panel', key: 'autoOpened' } as const, null, { shape: 'auto-1' })
 
 const C = { text: 'text', dim: 'subtle', faint: 'inactive', running: 'suggestion', done: 'success', waiting: 'warning', blocked: 'error', lead: 'claude' } as const
@@ -38,7 +39,7 @@ export function parse(text: string): Event[] {
   return out.slice(-300)
 }
 
-export type Role = { id: string; name: string; running: boolean; start: number; duration: number | null; note: string; model: string; runs: number }
+export type Role = { id: string; name: string; running: boolean; start: number; duration: number | null; note: string; model: string; runs: number; report: string; brief: string }
 export type View = { phase: number; closed: boolean; waiting: Event | null; roles: Role[]; checks: Event[]; recent: Event[]; start: number }
 
 const secs = (e: Event) => Date.parse(e.ts) / 1000
@@ -54,10 +55,10 @@ export function analyse(ev: Event[]): View {
   for (const e of ev) {
     if (!e.agent_id) continue
     if (e.state === 'start') {
-      byId.set(e.agent_id, { id: e.agent_id, name: e.who, running: true, start: secs(e), duration: null, note: '', model: e.model ?? '', runs: 1 })
+      byId.set(e.agent_id, { id: e.agent_id, name: e.who, running: true, start: secs(e), duration: null, note: '', model: e.model ?? '', runs: 1, report: '', brief: '' })
     } else if (e.state === 'done') {
-      const r = byId.get(e.agent_id) ?? { id: e.agent_id, name: e.who, running: false, start: secs(e), duration: null, note: '', model: '', runs: 1 }
-      byId.set(e.agent_id, { ...r, running: false, duration: e.duration_s ?? null, note: e.note ?? '' })
+      const r = byId.get(e.agent_id) ?? { id: e.agent_id, name: e.who, running: false, start: secs(e), duration: null, note: '', model: '', runs: 1, report: '', brief: '' }
+      byId.set(e.agent_id, { ...r, running: false, duration: e.duration_s ?? null, note: e.note ?? '', report: e.report ?? '', brief: e.brief ?? '' })
     }
   }
   const byName = new Map<string, Role>()
@@ -86,6 +87,27 @@ export function child(entry: { key: string; order: number; status: string; sessi
     waiting: v.closed ? null : v.waiting?.note ?? null, running: v.roles.filter(r => r.running).map(r => r.name),
     session: entry.session ?? '', mr: entry.mr ?? '',
   }
+}
+
+/** Words laid on lines of `width` columns; a word longer than a line is split. */
+export function wrap(text: string, width: number): string[] {
+  const out: string[] = []
+  let line = ''
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    line = !line ? word : line.length + 1 + word.length <= width ? `${line} ${word}` : (out.push(line), word)
+    while (line.length > width) { out.push(line.slice(0, width)); line = line.slice(width) }
+  }
+  if (line) out.push(line)
+  return out
+}
+
+/** The first `n` lines, the last one ending with … when text was left out. */
+export function clamp(lines: string[], n: number, width: number): string[] {
+  if (lines.length <= n) return lines
+  const kept = lines.slice(0, n)
+  const last = kept[n - 1] ?? ''
+  kept[n - 1] = (last.length >= width ? last.slice(0, width - 1) : last) + '…'
+  return kept
 }
 
 export const span = (s: number) =>
@@ -154,14 +176,51 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Text, Button } = $.ui.resolve(e)
-    const { key, events, at, epic } = await read($, snapshot)
+    const snap = await read($, snapshot)
+    const { key, events, at, epic } = snap
     const s = await read($, sections)
     const open = await read($, unfolded)
+    const shown = await read($, entry)
+    const viewing = e.props.view?.agentId
+    const held = new Set((await $.agent.list().catch(() => [])).map(a => a.id))
     const width = e.props.bodyColumns ?? COLUMNS
     const frame = { width, paddingLeft: 2, paddingRight: 2, paddingTop: 1 } as const
     const W = Math.max(30, width - 4)
     const nowS = (at || Date.now()) / 1000
 
+    // A journal entry: two lines, or all of it once pressed (one entry at a time, so the pane never overflows).
+    const journalEntry = (r: Event, i: number) => {
+      const you = r.who === 'you'
+      const tone = r.who === 'lead' ? C.lead : you ? C.text : C.dim
+      const label = `${r.who} ${r.state}`
+      const id = `journal-${r.ts}-${i}`
+      const all = wrap(r.note ? `${label} · ${r.note}` : label, W - 6)
+      const lines = shown === id ? all : clamp(all, 2, W - 6)
+      const first = lines[0] ?? label
+      return (
+        <Box flexDirection="column">
+          <Button key={id} plain onPress={() => { void update($, entry, x => (x === id ? null : id)) }}>
+            <Text color={C.faint}>{clock(r)} </Text>
+            <Text color={tone} bold={you}>{first.slice(0, label.length)}</Text>
+            <Text color={C.dim}>{first.slice(label.length)}</Text>
+          </Button>
+          {lines.slice(1).map(line => <Text color={C.dim}>{'      '}{line}</Text>)}
+        </Box>
+      )
+    }
+    // A role Claude Code no longer holds: the lead's brief (6 lines) and its report's summary, read from the archive.
+    const roleDetail = async (r: Role) => {
+      let brief = ''
+      if (r.brief && snap.dir) { try { brief = await $.fs.read(`${snap.dir}/${r.brief}`) } catch { brief = '' } }
+      return (
+        <Box flexDirection="column" paddingLeft={2}>
+          <Text color={C.dim} bold>BRIEF</Text>
+          {brief ? clamp(wrap(brief, W - 2), 6, W - 2).map(line => <Text color={C.text}>{line}</Text>) : <Text color={C.faint}>{r.running ? 'kept when the role ends' : 'not kept'}</Text>}
+          <Text color={C.dim} bold>REPORT{r.report ? ` · ${r.report}` : ''}</Text>
+          {wrap(r.note || 'no summary', W - 2).map(line => <Text color={C.text}>{line}</Text>)}
+        </Box>
+      )
+    }
     const section = (k: keyof Sections, label: string, hint = '') => {
       const left = `${s[k] ? '▾' : '▸'} ${label.toUpperCase()}`
       return (
@@ -235,16 +294,7 @@ export const register: Register = on => {
 
           <Box flexDirection="column">
             {section('journal', 'Journal')}
-            {s.journal && v.recent.map(r => {
-              const label = `${r.who} ${r.state}`
-              return (
-                <Text>
-                  <Text color={C.faint}>{clock(r)} </Text>
-                  <Text color={r.who === 'lead' ? C.lead : C.text} bold={r.who === 'you'}>{label}</Text>
-                  <Text color={C.dim}>{r.note ? cut(` · ${r.note}`, W - 6 - label.length) : ''}</Text>
-                </Text>
-              )
-            })}
+            {s.journal && v.recent.map((r, i) => journalEntry(r, i))}
           </Box>
         </Box>
       )
@@ -269,9 +319,16 @@ export const register: Register = on => {
     const elapsed = v.start ? span(nowS - v.start) : ''
     const filled = v.closed ? W : v.phase < 0 ? 0 : Math.round((W * (v.phase + 0.5)) / PHASES.length)
     const running = v.roles.filter(r => r.running).length
+    const unfoldedRole = v.roles.find(r => r.name === open)
+    const detail = unfoldedRole ? await roleDetail(unfoldedRole) : null
 
     return (
       <Box flexDirection="column" gap={1} {...frame}>
+        {viewing && (
+          <Button key="back" plain onPress={() => { void $.ui.view({}) }}>
+            <Text color={C.running}>◂ back to the lead's conversation</Text>
+          </Button>
+        )}
         <Box flexDirection="column">
           <Text>
             <Text color={C.text} bold>{key}  </Text>
@@ -296,20 +353,26 @@ export const register: Register = on => {
           {s.roles && v.roles.length === 0 && <Text color={C.dim}>No role started yet.</Text>}
           {s.roles && v.roles.map(r => {
             const t = r.running ? span(nowS - r.start) : r.duration != null ? span(r.duration) : ''
-            const right = [r.model, t].filter(Boolean).join(' · ')
+            const live = held.has(r.id)
+            const right = [r.model, t].filter(Boolean).join(' · ') + (live ? ' ↗' : '')
             const name = `${r.name}${r.runs > 1 ? ` ×${r.runs}` : ''}`
             const nameWidth = Math.max(10, name.length)
             const room = W - 2 - nameWidth - 1 - right.length - 1
             const summary = r.running ? 'running…' : r.note || 'no summary'
+            // A role Claude Code still holds opens in the main view, as from the tasks list; else it unfolds here.
+            const press = async () => {
+              if (live && !(await $.ui.view({ agentId: r.id })).deny) return
+              await update($, unfolded, x => (x === r.name ? null : r.name))
+            }
             return (
               <Box flexDirection="column">
-                <Button key={`role-${r.name}`} plain onPress={() => { void update($, unfolded, x => (x === r.name ? null : r.name)) }}>
+                <Button key={`role-${r.name}`} plain onPress={() => { void press() }}>
                   <Text color={r.running ? C.running : C.done}>{r.running ? '● ' : '✓ '}</Text>
-                  <Text color={r.running ? C.running : C.text} bold={r.running}>{name.padEnd(nameWidth)} </Text>
+                  <Text color={r.running ? C.running : C.text} bold={r.running || r.id === viewing}>{name.padEnd(nameWidth)} </Text>
                   <Text color={r.running ? C.running : C.dim}>{cut(summary, room).padEnd(Math.max(0, room))} </Text>
                   <Text color={C.dim}>{right}</Text>
                 </Button>
-                {open === r.name && r.note && <Box paddingLeft={2}><Text color={C.text}>{r.note}</Text></Box>}
+                {open === r.name && detail}
               </Box>
             )
           })}
@@ -318,35 +381,29 @@ export const register: Register = on => {
         <Box flexDirection="column">
           {section('checks', "Lead's checks", 're-run, not declared')}
           {s.checks && v.checks.length === 0 && <Text color={C.dim}>No check yet.</Text>}
-          {s.checks && v.checks.map(c => {
+          {s.checks && v.checks.map((c, i) => {
             const [label, value] = card(c.note)
             const ok = c.ok !== false
-            const shown = cut(value, Math.max(8, W - 4 - Math.min(label.length, 18)))
-            const name = cut(label, W - 3 - shown.length)
+            const id = `check-${c.ts}-${i}`
+            const full = shown === id
+            const head = full ? wrap(label, W - 2) : [cut(label, W - 2)]
+            const body = full ? wrap(value, W - 2) : clamp(wrap(value, W - 2), 1, W - 2)
             return (
-              <Text>
-                <Text color={ok ? C.done : C.blocked}>{ok ? '✓ ' : '✗ '}</Text>
-                <Text color={C.dim}>{name}</Text>
-                <Text color={ok ? C.done : C.blocked} bold>{gap(W, '✓ ', name, shown)}{shown}</Text>
-              </Text>
+              <Box flexDirection="column">
+                <Button key={id} plain onPress={() => { void update($, entry, x => (x === id ? null : id)) }}>
+                  <Text color={ok ? C.done : C.blocked}>{ok ? '✓ ' : '✗ '}</Text>
+                  <Text color={C.dim}>{head[0] ?? ''}</Text>
+                </Button>
+                {head.slice(1).map(line => <Text color={C.dim}>{'  '}{line}</Text>)}
+                {body.map(line => <Text color={ok ? C.done : C.blocked} bold>{'  '}{line}</Text>)}
+              </Box>
             )
           })}
         </Box>
 
         <Box flexDirection="column">
           {section('journal', 'Journal')}
-          {s.journal && v.recent.map(r => {
-            const you = r.who === 'you'
-            const tone = r.who === 'lead' ? C.lead : you ? C.text : C.dim
-            const label = `${r.who} ${r.state}`
-            return (
-              <Text>
-                <Text color={C.faint}>{clock(r)} </Text>
-                <Text color={tone} bold={you}>{label}</Text>
-                <Text color={C.dim}>{r.note ? cut(` · ${r.note}`, W - 6 - label.length) : ''}</Text>
-              </Text>
-            )
-          })}
+          {s.journal && v.recent.map((r, i) => journalEntry(r, i))}
         </Box>
       </Box>
     )

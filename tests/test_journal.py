@@ -95,10 +95,16 @@ class SessionHookTest(unittest.TestCase):
         self.assertEqual((self.pointers / "s1").read_text(), str(self.archive_dir / "subjects" / "ACME-7"))
         self.run_hook({**base, "hook_event_name": "SubagentStart", "agent_type": "quorum:tester", "agent_id": "t1"})
         self.run_hook({**base, "hook_event_name": "SubagentStart", "agent_type": "general-purpose", "agent_id": "g1"})
+        transcript = Path(self.tmp.name) / "agent-t1.jsonl"
+        transcript.write_text(json.dumps({"type": "user", "message": {"role": "user", "content": "Write the red tests of ACME-7."}}) + "\n"
+                              + json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "ok"}]}}) + "\n")
         self.run_hook({**base, "hook_event_name": "SubagentStop", "agent_type": "quorum:tester", "agent_id": "t1",
-                       "last_assistant_message": "5 red tests"})
+                       "last_assistant_message": "5 red tests", "agent_transcript_path": str(transcript)})
         lines = (self.archive_dir / "subjects" / "ACME-7" / "journal.jsonl").read_text().splitlines()
         self.assertEqual([json.loads(line)["who"] for line in lines], ["tester", "tester"])
+        done = json.loads(lines[-1])
+        self.assertEqual(done["brief"], "steps/01-tester.brief.md")
+        self.assertEqual((self.archive_dir / "subjects" / "ACME-7" / done["brief"]).read_text(), "Write the red tests of ACME-7.\n")
         self.run_hook({**base, "hook_event_name": "PostToolUse", "tool_input": {"command": "scripts/archive.py close ACME-7"}})
         self.assertFalse((self.archive_dir / "sessions" / "s1").exists())
         self.assertFalse((self.pointers / "s1").exists())

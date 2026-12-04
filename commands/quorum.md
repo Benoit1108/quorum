@@ -43,6 +43,8 @@ python3 "$Q/archive.py" check <KEY> "<label>" "<value>" --ok|--ko
   question to the user (`waiting`: desktop notification), every check you re-run (`check`), every
   blocker (`blocked`), **including a role that refuses**, and the user's answer (`you`, `done`).
 - A note is one sentence, never empty, never client data.
+- A `check` label names what was re-run in a few words (`unit orders`, `phpstan full`); the value
+  carries the result. The panel shows two lines per entry and the whole note on a click.
 - Ticket delivered or abandoned: `archive.py close <KEY>`.
 
 To resume a ticket, read its archive first (`archive.py show <KEY>` and the journal): it says where

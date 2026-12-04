@@ -37,14 +37,39 @@ def verdict(message: str) -> str:
     return found[-1] if found else "missing"
 
 
-def save_report(archive: Archive, key: str, role: str, message: str) -> str:
-    """Keep the full report as steps/NN-<role>.md; returns its path relative to the subject."""
+def save_report(archive: Archive, key: str, role: str, message: str, brief: str = "") -> tuple[str, str]:
+    """Keep the full report as steps/NN-<role>.md, and the lead's brief beside it as
+    steps/NN-<role>.brief.md; returns both paths relative to the subject ("" when absent)."""
     steps = archive.dir(key) / "steps"
     steps.mkdir(exist_ok=True)
-    number = len(list(steps.glob("*.md"))) + 1
+    number = len([p for p in steps.glob("*.md") if not p.name.endswith(".brief.md")]) + 1
     path = steps / f"{number:02d}-{role}.md"
     path.write_text(message.rstrip() + "\n")
-    return str(path.relative_to(archive.dir(key)))
+    brief_path = ""
+    if brief.strip():
+        (steps / f"{number:02d}-{role}.brief.md").write_text(brief.rstrip() + "\n")
+        brief_path = f"steps/{number:02d}-{role}.brief.md"
+    return str(path.relative_to(archive.dir(key))), brief_path
+
+
+def brief_of(transcript: str | None) -> str:
+    """The brief a role received: the first user message of its own transcript."""
+    if not transcript or not Path(transcript).is_file():
+        return ""
+    for line in Path(transcript).read_text(errors="ignore").splitlines():
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue
+        if entry.get("type") != "user":
+            continue
+        content = (entry.get("message") or {}).get("content")
+        if isinstance(content, str):
+            return content
+        if isinstance(content, list):
+            return "\n".join(part.get("text", "") for part in content if isinstance(part, dict) and part.get("type") == "text")
+        return ""
+    return ""
 
 
 def role_of(agent_type: str, aliases: dict | None = None) -> str | None:
@@ -60,7 +85,8 @@ def start(archive: Archive, key: str, agent_type: str, agent_id: str, model: str
                          "note": "", "agent_id": agent_id, "model": model, "auto": True})
 
 
-def stop(archive: Archive, key: str, agent_type: str, agent_id: str, message: str, aliases: dict | None = None) -> None:
+def stop(archive: Archive, key: str, agent_type: str, agent_id: str, message: str, aliases: dict | None = None,
+         transcript: str | None = None) -> None:
     """Write the end of a role. A role resumed by SendMessage ends twice for one start: the
     previous end, written since its last start, is replaced by this one."""
     path = archive.dir(key) / "journal.jsonl"
@@ -76,10 +102,10 @@ def stop(archive: Archive, key: str, agent_type: str, agent_id: str, message: st
         duration = int((datetime.fromisoformat(now()) - datetime.fromisoformat(began)).total_seconds()) if began else None
         phase = archive.load(key)["phase"]
         role = role_of(agent_type, aliases) or "role"
-        report = save_report(archive, key, role, message) if message.strip() else None
+        report, brief = save_report(archive, key, role, message, brief_of(transcript)) if message.strip() else (None, "")
         events.append({"ts": now(), "key": key, "phase": phase, "who": role, "state": "done",
                        "note": summary(message), "agent_id": agent_id, "duration_s": duration, "auto": True,
-                       "verdict": verdict(message), **({"report": report} if report else {})})
+                       "verdict": verdict(message), **({"report": report} if report else {}), **({"brief": brief} if brief else {})})
         handle.seek(0)
         handle.truncate()
         handle.write("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in events))

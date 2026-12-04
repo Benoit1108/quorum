@@ -11,6 +11,9 @@ export type Event = {
   duration_s?: number | null
   model?: string
   auto?: boolean
+  /** A role's full report and the brief the lead gave it, relative to the subject directory. */
+  report?: string
+  brief?: string
 }
 
 /** One ticket of an epic as the pane shows it: its entry in the epic, its own subject and journal. */
@@ -44,6 +47,8 @@ declare module 'claude-code' {
       sections: Shaped<Sections>
       unfolded: Shaped<string | null>
       autoOpened: Shaped<string | null>
+      /** The one check or journal entry shown in full; the others keep two lines. */
+      entry: Shaped<string | null>
     }
   }
 }

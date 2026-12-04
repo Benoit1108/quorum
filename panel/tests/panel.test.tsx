@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { analyse, card, child, parse } from '../hooks/register'
+import { analyse, card, child, clamp, parse, wrap } from '../hooks/register'
 
 const PANE = {
   plugin: 'quorum-panel',
@@ -88,4 +88,55 @@ test('the pane of an epic lists its tickets, what waits, and how to open its ses
   expect(await ui.find({ type: 'Text', text: /claude attach "quorum ACME-102"/ })).toBeTruthy()
   expect(await ui.find({ type: 'Text', text: /claude attach "quorum ACME-101"/ })).toBeFalsy()
   await ui.unmount()
+})
+
+test('long notes wrap on the pane width and fold to two lines', () => {
+  const note = 'Security fixes re-run: integration orders 412 OK, unit orders 655 OK, static analysis 0 errors'
+  const lines = wrap(note, 36)
+  expect(lines.every(l => l.length <= 36)).toBe(true)
+  expect(lines.join(' ')).toBe(note)
+  const two = clamp(lines, 2, 36)
+  expect(two.length).toBe(2)
+  expect(two[1]?.endsWith('…')).toBe(true)
+  expect(clamp(['short'], 2, 36)).toEqual(['short'])
+})
+
+function mountTicket($: any, on: any, extra: Record<string, unknown> = {}) {
+  on('state.get', (_: unknown, e: any) => {
+    if (e.key === 'snapshot') return { value: { value: { shape: 'snapshot-2', value: { dir: '/a/subjects/ACME-1', key: 'ACME-1', events: JOURNAL, at: Date.parse('2026-11-17T10:21:00+01:00'), epic: null } }, version: 1 } }
+    if (e.key in extra) return { value: { value: extra[e.key], version: 1 } }
+    return { value: { value: undefined, version: 0 } }
+  })
+  return $.ui.mount({ ...PANE, surface: 'terminal' })
+}
+
+test('a role Claude Code still holds opens in the main view', async ($, on) => {
+  const viewed: unknown[] = []
+  on('agent.list', () => ({ value: [{ id: 'a2', type: 'quorum:backend', status: 'running', description: 'backend', kind: 'local_agent', taskStatus: 'running', label: '', startTime: 0, cwd: '/', hasRow: true, tokenCount: 0, tokenSamples: [] }] }))
+  on('ui.view', (_: unknown, e: any) => { viewed.push(e); return { value: {} } })
+  const ui = await mountTicket($, on)
+  await ui.press({ key: 'role-backend' })
+  expect(viewed).toEqual([{ agentId: 'a2' }])
+  await ui.unmount()
+})
+
+const LONG = { ts: '2026-11-17T10:20:30+01:00', key: 'ACME-1', phase: 'dev', who: 'lead', state: 'check',
+  note: 'Security fixes re-run: integration orders 412 OK, unit orders 655 OK, static analysis 0 errors', ok: true }
+
+test('a journal entry shows two lines while folded', async ($, on) => {
+  JOURNAL.push(LONG)
+  try {
+    const ui = await mountTicket($, on)
+    expect(await ui.find({ type: 'Text', text: /PHPStan 0/ })).toBeFalsy()
+    await ui.unmount()
+  } finally { JOURNAL.pop() }
+})
+
+test('the unfolded journal entry shows all of its note', async ($, on) => {
+  JOURNAL.push(LONG)
+  try {
+    const ui = await mountTicket($, on, { entry: { shape: 'entry-1', value: `journal-${LONG.ts}-3` } })
+    expect(await ui.find({ type: 'Text', text: /PHPStan 0/ })).toBeTruthy()
+    await ui.unmount()
+  } finally { JOURNAL.pop() }
 })

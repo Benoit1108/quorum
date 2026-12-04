@@ -115,7 +115,8 @@ def handle(payload: dict) -> None:
         model = config.get(f"members.{role}.model") or ""
         journal.start(archive, key, agent_type, agent_id, model, aliases)
     elif event == "SubagentStop":
-        journal.stop(archive, key, agent_type, agent_id, payload.get("last_assistant_message") or "", aliases)
+        journal.stop(archive, key, agent_type, agent_id, payload.get("last_assistant_message") or "", aliases,
+                     payload.get("agent_transcript_path"))
 
 
 def main() -> int:
