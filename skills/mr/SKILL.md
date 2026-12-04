@@ -6,6 +6,8 @@ argument-hint: "[branch] [--draft]"
 
 You open a merge request for the current branch, in the project's format. Creating it notifies the
 reviewers: **nothing is pushed or created before the user's explicit go.**
+When the caller says the go is already given (quorum's checkpoint 2 approved the push and this draft),
+that is the go: do not ask again, unless what you would open differs from the approved draft.
 
 `$ARGUMENTS` may hold a branch name (default: the current branch) and/or `--draft`.
 

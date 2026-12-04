@@ -175,8 +175,10 @@ decides.
    out-of-ticket subjects decided on the way. The user may approve everything, or the commits only.
 3. With the go, **you** run the commit plan (no tool attribution), then check that each commit passes
    static analysis alone: check out each commit detached in the main checkout (clean tree), run the
-   analysis, come back to the branch. Then push and open the merge request with the `mr` skill
-   (it asks the final go). Title in the commit format.
+   analysis, come back to the branch. Then push and open the merge request with the `mr` skill.
+   Checkpoint 2 **is** its go: tell the skill the push and the draft are approved, and do not ask
+   again; ask only if what it would open differs from the approved draft (target, title, reviewers).
+   Title in the commit format.
 4. Then, without asking, follow the pipeline with the `pipeline` skill and diagnose a red job; never
    re-run a job without a go. What remains (tracker comment, transition, follow-up tickets)
    goes to the journal as `waiting` "Left: …" and is proposed as drafts.
