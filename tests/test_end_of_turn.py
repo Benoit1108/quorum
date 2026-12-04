@@ -26,16 +26,35 @@ class PlanTest(unittest.TestCase):
 
 class QuietTest(unittest.TestCase):
     def test_quiet_while_a_role_runs(self):
-        self.assertTrue(eot.quiet([{"agent_id": "b", "who": "backend", "state": "start"}]))
+        self.assertEqual(eot.mode([{"agent_id": "b", "who": "backend", "state": "start", "phase": "dev"}]), "quiet")
 
-    def test_quiet_after_the_tester_until_someone_starts(self):
-        tester_done = [{"agent_id": "t", "who": "tester", "state": "start"}, {"agent_id": "t", "who": "tester", "state": "done"}]
-        self.assertTrue(eot.quiet(tester_done))
-        backend = [{"agent_id": "b", "who": "backend", "state": "start"}, {"agent_id": "b", "who": "backend", "state": "done"}]
-        self.assertFalse(eot.quiet(tester_done + backend))
+    def test_advises_in_dev_until_a_developer_reports_after_the_tester(self):
+        tester = [{"phase": "dev", "agent_id": "t", "who": "tester", "state": "start"},
+                  {"phase": "dev", "agent_id": "t", "who": "tester", "state": "done"}]
+        lead = [{"phase": "dev", "who": "lead", "state": "check"}]
+        backend = [{"phase": "dev", "agent_id": "b", "who": "backend", "state": "start"},
+                   {"phase": "dev", "agent_id": "b", "who": "backend", "state": "done"}]
+        self.assertEqual(eot.mode(tester + lead), "advise")
+        self.assertEqual(eot.mode(tester + backend + lead), "block")
+        self.assertEqual(eot.mode(tester + backend + [{**e, "agent_id": "t2"} for e in tester]), "advise")
 
-    def test_not_quiet_without_roles(self):
-        self.assertFalse(eot.quiet([{"who": "lead", "state": "start"}]))
+    def test_blocks_from_review_on(self):
+        events = [{"phase": "dev", "agent_id": "t", "who": "tester", "state": "done"},
+                  {"phase": "review", "who": "lead", "state": "start"}]
+        self.assertEqual(eot.mode(events), "block")
+
+    def test_blocks_without_roles(self):
+        self.assertEqual(eot.mode([{"who": "lead", "state": "start", "phase": "dev"}]), "block")
+
+    def test_a_deleted_file_is_not_checked(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            subprocess.run(["git", "init", "-q", tmp], check=True)
+            (repo / "old.php").write_text("x"); (repo / "kept.php").write_text("x")
+            subprocess.run(["git", "-C", tmp, "add", "."], check=True)
+            subprocess.run(["git", "-C", tmp, "-c", "user.email=a@b", "-c", "user.name=a", "commit", "-qm", "x"], check=True)
+            (repo / "old.php").unlink(); (repo / "kept.php").write_text("y")
+            self.assertEqual(eot.touched_files(repo), ["kept.php"])
 
 
 class HookTest(unittest.TestCase):
@@ -64,6 +83,19 @@ class HookTest(unittest.TestCase):
         result = self.hook("echo 'broken {files}' && false")
         self.assertEqual(result.get("decision"), "block")
         self.assertIn("broken a.php", result["reason"])
+
+    def test_red_tests_in_dev_only_warn(self):
+        archive = Path(self.tmp.name) / "archive"
+        subject = archive / "subjects" / "ACME-1"
+        subject.mkdir(parents=True)
+        (subject / "journal.jsonl").write_text("\n".join(json.dumps(e) for e in [
+            {"phase": "dev", "who": "tester", "state": "start", "agent_id": "t"},
+            {"phase": "dev", "who": "tester", "state": "done", "agent_id": "t"}]) + "\n")
+        (archive / "sessions").mkdir()
+        (archive / "sessions" / "s").write_text("ACME-1")
+        result = self.hook("echo 'class not found' && false")
+        self.assertNotIn("decision", result)
+        self.assertIn("class not found", result["systemMessage"])
 
     def test_success_and_loop_guard_are_silent(self):
         self.assertEqual(self.hook("true"), {})

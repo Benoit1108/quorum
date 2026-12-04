@@ -33,6 +33,12 @@ class GitLabTest(unittest.TestCase):
           "head_pipeline": {"id": 99, "status": "failed"}, "detailed_merge_status": "not_approved", "has_conflicts": False,
           "reviewers": [{"username": "rev"}], "diff_refs": {"base_sha": "b", "start_sha": "s", "head_sha": "h"}}
 
+    def test_a_numeric_project_id_is_resolved_for_glab_repo_option(self):
+        run = FakeRunner({"api projects/4242": {"path_with_namespace": "acme/platform"}, "mr create": "https://x/-/merge_requests/8"})
+        F.GitLab("4242", run=run).mr_create("feature/x", "release", "Add x", "body", [], False)
+        create = next(line for line, _ in run.calls if "mr create" in line)
+        self.assertIn("-R acme/platform", create)
+
     def test_paginated_output_is_flattened(self):
         self.assertEqual(F.json_documents('[{"a":1}]\n[{"a":2}]'), [{"a": 1}, {"a": 2}])
 

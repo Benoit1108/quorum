@@ -18,6 +18,7 @@ from pathlib import Path
 
 ATTRIBUTION = re.compile(r"co-authored-by:|generated with \[?claude", re.I)
 SHIPPING = re.compile(r"\bgit\s.*\b(commit|push)\b|\b(glab\s+mr\s+create|gh\s+pr\s+create)\b")
+SEGMENT = re.compile(r"&&|\|\||[;|\n]")   # a push rule reads only the push itself, not a chained command
 FILE_OPTION = re.compile(r"(?:^|\s)(?:-F|--file|--description-file|--body-file)[\s=]+([^\s;&|]+)")
 
 
@@ -67,11 +68,11 @@ def evaluate(command: str, ctx: Context) -> str | None:
     if re.search(r"\bcommit\b.*--amend", bare) and ctx.rebase_in_progress:
         return "a rebase is stopped: --amend would rewrite the replayed commit. Resolve, git add, then git rebase --continue."
 
-    if re.search(r"\bgit\s.*\bpush\b", bare):
-        if re.search(rf"[\s:+]({names})(\s|$)", bare):
+    for push in (s for s in SEGMENT.split(bare) if re.search(r"\bgit\s.*\bpush\b", s)):
+        if re.search(rf"[\s:+]({names})(\s|$)", push):
             return f"push to a protected branch ({', '.join(ctx.protected)})."
         if re.fullmatch(names, ctx.branch or "-"):
             return f"push from the protected branch '{ctx.branch}'."
-        if re.search(r"\s(--force|-f)(\s|$)", bare):
+        if re.search(r"\s(--force|-f)(\s|$)", push):
             return "push --force without protection: use --force-with-lease."
     return None

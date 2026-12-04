@@ -5,9 +5,10 @@ untracked are matched; the commands named in `onStop` (default: lint, types) run
 root, with `{files}` replaced by those files relative to it. A failure blocks the stop once,
 with the output, so the problem is fixed before you see the turn.
 
-Quiet when: a quorum role is still running (its work is not finished), the last role to finish is
-the tester and nobody started since (tests are red on purpose), or Claude is already continuing
-because of this hook (no loop).
+Quiet while a quorum role is still running (its work is not finished), or when Claude is already
+continuing because of this hook (no loop). Advisory, never blocking, until a developer role
+(backend, frontend) has returned its report after the tester in phase dev: red tests and the
+missing classes they name are expected there.
 """
 from __future__ import annotations
 
@@ -23,7 +24,8 @@ def touched_files(repo: Path) -> list[str]:
     def lines(*args: str) -> list[str]:
         result = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, timeout=20)
         return [line for line in result.stdout.splitlines() if line]
-    return sorted(set(lines("diff", "--name-only", "HEAD")) | set(lines("ls-files", "--others", "--exclude-standard")))
+    touched = set(lines("diff", "--name-only", "HEAD")) | set(lines("ls-files", "--others", "--exclude-standard"))
+    return sorted(f for f in touched if (repo / f).is_file())   # a deleted file has nothing to check
 
 
 def plan(checks: dict, files: list[str]) -> list[tuple[str, str, str, list[str]]]:
@@ -42,22 +44,29 @@ def plan(checks: dict, files: list[str]) -> list[tuple[str, str, str, list[str]]
     return runs
 
 
-def quiet(events: list[dict]) -> bool:
+DEVELOPERS = ("backend", "frontend")
+EARLY_PHASES = ("frame", "refine", "dev")
+
+
+def mode(events: list[dict]) -> str:
+    """`quiet` (a role runs), `advise` (code not written yet: report, never block) or `block`."""
     open_ids: dict[str, bool] = {}
-    last_done_role = None
-    started_after = False
     for event in events:
-        if not event.get("agent_id"):
-            continue
-        is_start = event.get("state") == "start"
-        open_ids[event["agent_id"]] = is_start
-        if is_start:
-            started_after = True
-        elif event.get("state") == "done":
-            last_done_role, started_after = event.get("who"), False
+        if event.get("agent_id"):
+            open_ids[event["agent_id"]] = event.get("state") == "start"
     if any(open_ids.values()):
-        return True
-    return last_done_role == "tester" and not started_after
+        return "quiet"
+    phase = next((e.get("phase") for e in reversed(events) if e.get("phase")), None)
+    if phase not in EARLY_PHASES:
+        return "block"
+    developed = False
+    for event in events:
+        if event.get("who") == "tester" and event.get("state") == "start":
+            developed = False
+        elif event.get("who") in DEVELOPERS and event.get("state") == "done":
+            developed = True
+    tested = any(e.get("who") == "tester" for e in events)
+    return "advise" if tested and not developed else "block"
 
 
 def run(repo: Path, runs: list[tuple[str, str, str, list[str]]], checks: dict) -> list[str]:

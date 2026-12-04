@@ -72,6 +72,13 @@ class GitLab:
         out = self.run(args, self.env, stdin)
         return json_documents(out) if paginate else (json.loads(out) if out.strip() else None)
 
+    @property
+    def repo(self) -> str:
+        """`glab -R` wants `group/project`: a numeric project id is resolved once through the API."""
+        if self.project.isdigit():
+            self.project = self.api(self.base)["path_with_namespace"]
+        return self.project
+
     def whoami(self) -> dict:
         user = self.api("user")
         return {"username": user["username"], "name": user.get("name", "")}
@@ -107,7 +114,7 @@ class GitLab:
                 "diffRefs": m.get("diff_refs") or {}}
 
     def diff(self, number: int) -> str:
-        return self.run(["glab", "mr", "diff", str(number), "--raw", "-R", self.project], self.env, None)
+        return self.run(["glab", "mr", "diff", str(number), "--raw", "-R", self.repo], self.env, None)
 
     def _jobs(self, pipeline_id: int, depth=0) -> list:
         jobs = [{"id": j["id"], "name": j["name"], "stage": j["stage"], "status": j["status"],
@@ -175,7 +182,7 @@ class GitLab:
         return {"deleted": draft_id}
 
     def mr_create(self, source, target, title, body, reviewers, draft, assignee_me=False) -> dict:
-        args = ["glab", "mr", "create", "-R", self.project, "--source-branch", source, "--target-branch", target,
+        args = ["glab", "mr", "create", "-R", self.repo, "--source-branch", source, "--target-branch", target,
                 "--title", title, "--description", body, "--yes"] + (["--draft"] if draft else []) + (["--assignee", "@me"] if assignee_me else [])
         for user in reviewers:
             args += ["--reviewer", user]
@@ -183,7 +190,7 @@ class GitLab:
         return {"created": True, "output": out.strip().splitlines()[-1] if out.strip() else ""}
 
     def mr_retarget(self, number: int, target: str) -> dict:
-        self.run(["glab", "mr", "update", str(number), "-R", self.project, "--target-branch", target], self.env, None)
+        self.run(["glab", "mr", "update", str(number), "-R", self.repo, "--target-branch", target], self.env, None)
         return {"number": number, "target": target}
 
 

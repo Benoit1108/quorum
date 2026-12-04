@@ -104,7 +104,7 @@ user, and work around it (yourself or with another role) only with their agreeme
 - **Real state**, not the one the request announced: current branch, clean tree or not, real base
   (branch chain when there is one). A difference is said before going further.
 - **Frozen base**: fetch, then record the base SHA (`archive.py set … --base-sha`); it is what the
-  roles receive. Record the ticket description's digest (`archive.py digest` then `set --digest`):
+  roles receive. Record the ticket's digest, description and comments (`tracker` skill, Ticket digest):
   a changed ticket during development will show.
 - **Branching** (`workflow.branching`): `trunk` means the project commits on its default branch — no
   feature branch, no merge request; checkpoint 2 then approves the commits and the push, and the `mr`

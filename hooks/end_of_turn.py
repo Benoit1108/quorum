@@ -22,12 +22,14 @@ def main() -> int:
             config = load(cwd)
         except ConfigError:
             return 0
+        how = "block"
         link = journal.session_file(config.archive, payload.get("session_id") or "-")
         if link.is_file():
             key = link.read_text().strip()
             path = Archive(config.archive).dir(key) / "journal.jsonl"
             events = [json.loads(line) for line in path.read_text().splitlines() if line.strip()] if path.is_file() else []
-            if eot.quiet(events):
+            how = eot.mode(events)
+            if how == "quiet":
                 return 0
         repo = Path(subprocess.run(["git", "-C", str(cwd), "rev-parse", "--show-toplevel"],
                                    capture_output=True, text=True, timeout=10).stdout.strip() or cwd)
@@ -36,7 +38,10 @@ def main() -> int:
     except Exception as error:  # noqa: BLE001 — a broken check must not trap the session
         print(f"quorum end_of_turn: {error}", file=sys.stderr)
         return 0
-    if failures:
+    if failures and how == "advise":
+        print(json.dumps({"systemMessage": "quorum end-of-turn checks fail, expected before the developer's report "
+                          "(red tests):\n\n" + "\n\n".join(failures)[:2000]}))
+    elif failures:
         print(json.dumps({"decision": "block", "reason": "quorum end-of-turn checks failed on the files you touched; fix them before handing back:\n\n" + "\n\n".join(failures)}))
     return 0
 

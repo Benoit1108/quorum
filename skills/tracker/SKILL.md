@@ -1,6 +1,6 @@
 ---
 name: tracker
-description: Read and update the project's ticket tracker (Jira through the session's Atlassian connector, GitHub Issues through gh, or none) with one vocabulary - read a ticket and its history, list an epic's tickets, digest its description, draft and send a comment, move it, link two tickets, draft a follow-up. Every write is shown first and sent only after the user's go. Use whenever the lead or a skill needs the tracker.
+description: Read and update the project's ticket tracker (Jira through the session's Atlassian connector, GitHub Issues through gh, or none) with one vocabulary - read a ticket and its history, list an epic's tickets, digest its description and comments, draft and send a comment, move it, link two tickets, draft a follow-up. Every write is shown first and sent only after the user's go. Use whenever the lead or a skill needs the tracker.
 ---
 
 The tracker is named by the configuration: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config-get.py" tracker`
@@ -32,17 +32,22 @@ gives `kind` (`jira`, `github`, `none`), `site`, `keyPattern` and `linkTypes`. A
 `kind: none`: there is no tracker. The ticket's text is what the user pastes; store it in the subject
 directory (`steps/00-ticket.md`) and skip every write.
 
-## Description digest
+## Ticket digest
 
-After the refinement, record the digest of the ticket's description in the archive:
+The refinement often lives in comments as much as in the description (a team that keeps the original
+description and its mock-ups, and refines in comments). The digest covers both: the description, then
+every comment in order, each as `<author> <date>` and its body.
 
 ```bash
-printf '%s' "$DESCRIPTION" | python3 "${CLAUDE_PLUGIN_ROOT}/scripts/archive.py" digest
+{ printf '%s\n' "$DESCRIPTION"; printf -- '--- %s %s\n%s\n' "$AUTHOR" "$DATE" "$BODY"  # once per comment
+} | python3 "${CLAUDE_PLUGIN_ROOT}/scripts/archive.py" digest
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/archive.py" set <KEY> --digest sha256:…
 ```
 
-Before development and before shipping, compute it again: a different digest means the ticket moved
-under the team, and the refinement may be stale — tell the user before going on.
+Record it after the refinement. Before development and before shipping, compute it again: a different
+digest means the ticket moved under the team (description edited, or a comment added since). Say which
+of the two changed and what it says, then ask the user before going on; a comment that changes nothing
+of the criteria is recorded again with the user's go.
 
 ## Formats
 
