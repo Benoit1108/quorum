@@ -73,6 +73,11 @@ class StartStopTest(unittest.TestCase):
         done = self.events()[-1]
         self.assertEqual((done["verdict"], done["note"], done["brief"]), ("ready", "3 questions", "steps/01-analyst.brief.md"))
 
+    def test_a_verdict_written_as_a_plain_line_is_read(self):
+        for text in ("x\n\nVERDICT: approved", "x\n\n**Verdict**: approved", "x\n<!-- verdict: approved -->"):
+            self.assertEqual(journal.verdict(text), "approved", text)
+        self.assertEqual(journal.verdict("the verdict depends on the tests"), "missing")
+
     def test_resumed_role_keeps_a_single_end(self):
         journal.start(self.archive, "ACME-1", "quorum:backend", "b1")
         journal.stop(self.archive, "ACME-1", "quorum:backend", "b1", "first report")

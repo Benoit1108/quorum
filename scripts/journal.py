@@ -16,7 +16,7 @@ from archive import Archive, now
 
 HEADING = re.compile(r"^\s*(#+\s*|\*\*)?(result|résultat|summary|résumé)\b[*:\s]*$", re.I)
 LABEL = re.compile(r"^\s*\*\*(result|résultat|summary|résumé)\*\*\s*:?\s*", re.I)
-VERDICT = re.compile(r"<!--\s*verdict:\s*([a-z][a-z-]*)\s*-->")
+VERDICT = re.compile(r"(?:<!--\s*verdict:\s*([a-z-]+)\s*-->|^\W*verdict\W*[:=]\W*([a-z-]+)\W*$)", re.I | re.M)
 WAITING = re.compile(r"^(i'?ll wait|i am waiting|waiting for|j.attends|en attente)", re.I)
 
 
@@ -33,7 +33,7 @@ def summary(message: str, width: int = 140) -> str:
 
 def verdict(message: str) -> str:
     """The last verdict line of a report, or `missing` (the lead then reruns the role once)."""
-    found = VERDICT.findall(message)
+    found = [(comment or line).lower() for comment, line in VERDICT.findall(message)]
     return found[-1] if found else "missing"
 
 
