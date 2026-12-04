@@ -264,15 +264,22 @@ ticket in progress first; exit 1 says why nothing can run):
    it), which Claude Code allows to a background session only with `"worktree": {"bgIsolation":
    "none"}` in the repository's `.claude/settings.local.json` (the doctor checks it). Then `archive.py child <EPIC> <KEY> --status running
    --session "quorum <KEY>"` and `event <EPIC> run lead start "<KEY>: started in its session"`.
-3. **Follow it**: `SendMessage` to `quorum <KEY>` with `notify_when_idle: true` and no message. You are
-   told when it next stops: read its subject (`archive.py show <KEY>`), the end of its journal and
-   `<ticket dir>/question.md`.
+3. **Follow it** with the Monitor tool (load it with ToolSearch if needed), one per ticket session:
+   `python3 "$Q/follow.py" <KEY>`, the longest timeout, re-armed on expiry until it prints `<KEY> closed`.
+   Each line it prints is a notice to act on (`asks`, `blocked`, `waits for a permission`, `answered`,
+   `closed`); a cross-session idle notice (`SendMessage … notify_when_idle`) is only a second signal, it
+   does not always arrive. On a notice, read its subject (`archive.py show <KEY>`), the end of its
+   journal and `<ticket dir>/question.md`.
+   - **Answered** (the user answered in the ticket's session, attached): journal it on the epic
+     (`event <EPIC> run you done "<KEY>: …"`), `child … --status running`, and keep following.
    - **A question or checkpoint 2** (`question.md` present): `child … --status waiting` and
      `event <EPIC> run lead waiting "<KEY>: <the question in one sentence>"` (the panel's YOUR TURN and
      the notification), ask the user here with AskUserQuestion, **the whole question** (checkpoint 2: the diff summary, commit plan,
      merge request draft and out-of-ticket list it wrote), then `event <EPIC> run you done "<KEY>: <the
-     answer>"`, send the answer by `SendMessage` to `quorum <KEY>`, word for word, with
-     `notify_when_idle: true`; `child … --status running`.
+     answer>"`, send the answer by `SendMessage` to `quorum <KEY>`, word for word;
+     `child … --status running`. A session idle for about an hour is no longer reachable by message
+     ("No agent named … is reachable"): give the user `claude attach "quorum <KEY>"` and the exact
+     message to paste, and keep following; the `answered` notice says when it is done.
    - **Delivered** (its subject is `done`): `child … --status delivered --branch … --mr …`; show the
      user the 5-line summary from `<ticket dir>/summary.md`; `event <EPIC> run lead done "<KEY>
      delivered: <mr>"`; go on with the next ticket **without waiting** for the user.
