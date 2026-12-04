@@ -127,6 +127,8 @@ Read this before installing. A plugin runs with your permissions.
     (`~/.local/share/quorum/<project>/`) and may send a desktop notification;
   - at session start, it **copies** the pack's rules into the repository (`knowledge.rulesTarget`),
     removing only the files it installed itself;
+  - in a background session (`claude --bg`), `ask_guard.py` **refuses** AskUserQuestion: nobody would see the
+    dialog; the session writes its question to the archive for the epic's lead to relay;
   - at the end of a turn, `end_of_turn.py` **runs the commands of your configuration** (`checks.*`) on
     the files you touched. Only commands you wrote in your own configuration are run.
 - **Epics start Claude Code sessions**: for an epic, the lead runs `claude --bg` once per ticket. Each
