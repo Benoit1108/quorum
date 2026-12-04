@@ -279,8 +279,8 @@ ticket in progress first; exit 1 says why nothing can run):
      the notification), ask the user here with AskUserQuestion, **the whole question** (checkpoint 2: the diff summary, commit plan,
      merge request draft and out-of-ticket list it wrote), then `event <EPIC> run you done "<KEY>: <the
      answer>"`, send the answer by `SendMessage` to `quorum <KEY>`, word for word;
-     `child … --status running`. A session idle for about an hour is no longer reachable by message
-     ("No agent named … is reachable"): give the user `claude attach "quorum <KEY>"` and the exact
+     `child … --status running`. A session can become unreachable by message while still alive
+     ("No agent named … is reachable"; seen on the first real epics, cause not identified): give the user `claude attach "quorum <KEY>"` and the exact
      message to paste, and keep following; the `answered` notice says when it is done.
    - **Delivered** (its subject is `done`): `child … --status delivered --branch … --mr …`; show the
      user the 5-line summary from `<ticket dir>/summary.md`; `event <EPIC> run lead done "<KEY>
