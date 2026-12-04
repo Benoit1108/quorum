@@ -170,3 +170,9 @@ test('two analysts running in parallel are two rows; finished runs of a role fol
   expect(roles.length).toBe(1)
   expect(roles[0]?.runs).toBe(2)
 })
+
+test('a pending ticket shows no wait left from before the epic was planned', () => {
+  const old = [{ ts: '2026-12-02T15:24:10+01:00', key: 'ACME-5', phase: 'refine', who: 'lead', state: 'blocked', note: 'tracker refused the comment' }]
+  expect(child({ key: 'ACME-5', order: 5, status: 'pending' }, null, old).waiting).toBe(null)
+  expect(child({ key: 'ACME-5', order: 5, status: 'running' }, null, old).waiting).toBe('tracker refused the comment')
+})

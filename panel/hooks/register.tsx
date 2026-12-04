@@ -86,7 +86,9 @@ export function child(entry: { key: string; order: number; status: string; sessi
   const v = analyse(events)
   return {
     key: entry.key, order: entry.order, status: entry.status, title: subject?.title ?? '', phase: subject?.phase ?? '',
-    waiting: v.closed ? null : v.waiting?.note ?? null, running: v.roles.filter(r => r.running).map(r => r.name),
+    // Only a ticket in progress waits: a pending one may carry a wait from before the epic was planned.
+    waiting: v.closed || !['running', 'waiting', 'blocked'].includes(entry.status) ? null : v.waiting?.note ?? null,
+    running: v.roles.filter(r => r.running).map(r => r.name),
     session: entry.session ?? '', mr: entry.mr ?? '',
   }
 }
