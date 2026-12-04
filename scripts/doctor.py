@@ -138,7 +138,7 @@ def check(cwd: Path, report: Report) -> None:
         else:
             report.line("ok", "ntfy topic file")
 
-    epics(repo, cwd, report)
+    epics(repo, cwd, report, config.get("workflow.ticketSessions", "worktree") or "worktree")
 
     if archive.is_dir():
         from archive import Archive
@@ -150,7 +150,7 @@ def check(cwd: Path, report: Report) -> None:
 BACKGROUND_RULE = "Bash(claude --bg:*)"
 
 
-def epics(repo: Path, cwd: Path, report: Report) -> None:
+def epics(repo: Path, cwd: Path, report: Report, sessions: str = "worktree") -> None:
     """An epic runs each ticket in a background session: the project must be trusted (a background
     session cannot show the trust prompt) and the lead allowed to start one (auto mode refuses it)."""
     home = Path(os.environ.get("HOME", "~")).expanduser()
@@ -172,6 +172,18 @@ def epics(repo: Path, cwd: Path, report: Report) -> None:
     report.line("ok" if allowed else "warn", "epics: the lead may start ticket sessions" if allowed
                 else "epics: starting a ticket session is not allowed",
                 "" if allowed else f'add "{BACKGROUND_RULE}" to permissions.allow in ~/.claude/settings.json')
+    if sessions == "checkout":
+        isolation = None
+        for settings in (repo / ".claude" / "settings.local.json", repo / ".claude" / "settings.json"):
+            try:
+                isolation = isolation or (json.loads(settings.read_text()).get("worktree") or {}).get("bgIsolation")
+            except (OSError, json.JSONDecodeError):
+                pass
+        report.line("ok" if isolation == "none" else "fail",
+                    "epics: ticket sessions may write in the main checkout" if isolation == "none"
+                    else "epics: ticket sessions work in the main checkout, which Claude Code refuses to background sessions",
+                    "" if isolation == "none" else
+                    f'add "worktree": {{"bgIsolation": "none"}} to {repo}/.claude/settings.local.json, or set workflow.ticketSessions: worktree')
 
 
 def main() -> int:

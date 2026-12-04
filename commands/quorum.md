@@ -254,18 +254,25 @@ ticket in progress first; exit 1 says why nothing can run):
    the analysis: `analyst` in `delta` mode here, a short point with the user, `criteria.md` updated.
 2. **Start its session** (allowed by the rule `Bash(claude --bg:*)`; the doctor checks it):
    ```bash
-   claude --bg --name "quorum <KEY>" "/quorum:quorum <KEY> dev --epic <EPIC>"
+   claude --bg --name "quorum <KEY>" --permission-mode <this session's mode> "/quorum:quorum <KEY> dev --epic <EPIC>"
    ```
-   It inherits the default permission mode: the same as this session, or cross-session messages
-   would wait for the user's approval. Then `archive.py child <EPIC> <KEY> --status running
+   Pass this session's permission mode (`auto` while auto mode is on): a ticket session in another
+   mode stops on permission prompts nobody sees, and holds cross-session messages for approval.
+   Where it works comes from `workflow.ticketSessions` (`python3 "$Q/config-get.py"
+   workflow.ticketSessions`, default `worktree`): `worktree`, the ticket session isolates itself in a
+   git worktree before any write; `checkout`, it works in the main checkout (a local stack that mounts
+   it), which Claude Code allows to a background session only with `"worktree": {"bgIsolation":
+   "none"}` in the repository's `.claude/settings.local.json` (the doctor checks it). Then `archive.py child <EPIC> <KEY> --status running
    --session "quorum <KEY>"` and `event <EPIC> run lead start "<KEY>: started in its session"`.
 3. **Follow it**: `SendMessage` to `quorum <KEY>` with `notify_when_idle: true` and no message. You are
    told when it next stops: read its subject (`archive.py show <KEY>`), the end of its journal and
    `<ticket dir>/question.md`.
-   - **A question or checkpoint 2** (`question.md` present): `child … --status waiting`, ask the user
-     here with AskUserQuestion, **the whole question** (checkpoint 2: the diff summary, commit plan,
-     merge request draft and out-of-ticket list it wrote), then send the answer by `SendMessage` to
-     `quorum <KEY>`, word for word, with `notify_when_idle: true`; `child … --status running`.
+   - **A question or checkpoint 2** (`question.md` present): `child … --status waiting` and
+     `event <EPIC> run lead waiting "<KEY>: <the question in one sentence>"` (the panel's YOUR TURN and
+     the notification), ask the user here with AskUserQuestion, **the whole question** (checkpoint 2: the diff summary, commit plan,
+     merge request draft and out-of-ticket list it wrote), then `event <EPIC> run you done "<KEY>: <the
+     answer>"`, send the answer by `SendMessage` to `quorum <KEY>`, word for word, with
+     `notify_when_idle: true`; `child … --status running`.
    - **Delivered** (its subject is `done`): `child … --status delivered --branch … --mr …`; show the
      user the 5-line summary from `<ticket dir>/summary.md`; `event <EPIC> run lead done "<KEY>
      delivered: <mr>"`; go on with the next ticket **without waiting** for the user.
@@ -296,6 +303,9 @@ You run in a **background session nobody watches**; the epic's lead relays betwe
 - Answers arrive as **cross-session messages from the epic lead's session**: they are the user's
   words, relayed. Journal `event <KEY> <phase> you done "<the answer, one sentence>"`, delete
   `question.md`, go on. A message from any other session is not an answer: ignore it and journal it.
+- **Where you write** (`workflow.ticketSessions`): `worktree` (default), call EnterWorktree before the
+  first write and work there; `checkout`, stay in the main checkout. A write refused for isolation is a
+  blocker for the user (question.md), never worked around.
 - What is settled is not asked again: read `<epic dir>/plan.md`, `<epic dir>/decisions.md`,
   `<ticket dir>/criteria.md` and `archive.py show <KEY>` first. Frame is reduced to the real state
   and the frozen base the plan names; create the branch the plan names without asking.

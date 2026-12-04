@@ -465,6 +465,14 @@
           ],
           "default": "feature-branches",
           "description": "trunk: commits go to the default branch, no merge request; checkpoint 2 then approves the commits and the push."
+        },
+        "ticketSessions": {
+          "enum": [
+            "worktree",
+            "checkout"
+          ],
+          "default": "worktree",
+          "description": "Where an epic's background ticket sessions write. checkout: the main checkout, for a local stack that mounts it; needs worktree.bgIsolation none in the repository's .claude/settings.local.json."
         }
       }
     }

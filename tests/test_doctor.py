@@ -62,6 +62,16 @@ class DoctorTest(unittest.TestCase):
         self.assertIn("✓ epics: project trusted", result.stdout)
         self.assertIn("✓ epics: the lead may start ticket sessions", result.stdout)
 
+    def test_ticket_sessions_in_the_main_checkout_need_the_isolation_lifted(self):
+        config = ("schema: 1\nname: acme\narchive: ARCHIVE\nowner: {language: en}\n"
+                  "forge: {kind: github, project: acme/platform, protectedBranches: [main]}\nworkflow: {ticketSessions: checkout}\n"
+                  "tracker: {kind: none}\nchecks: {back: {paths: ['api/*'], test: 'true'}}\nnotify: {desktop: false}\n")
+        self.assertIn("✗ epics: ticket sessions work in the main checkout", self.run_doctor(config).stdout)
+        def prepare(base):
+            (base / "repo" / ".claude").mkdir(parents=True)
+            (base / "repo" / ".claude" / "settings.local.json").write_text('{"worktree": {"bgIsolation": "none"}}')
+        self.assertIn("✓ epics: ticket sessions may write in the main checkout", self.run_doctor(config, prepare).stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
