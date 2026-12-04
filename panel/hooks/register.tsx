@@ -61,12 +61,14 @@ export function analyse(ev: Event[]): View {
       byId.set(e.agent_id, { ...r, running: false, duration: e.duration_s ?? null, note: e.note ?? '', report: e.report ?? '', brief: e.brief ?? '' })
     }
   }
-  const byName = new Map<string, Role>()
+  // A running role keeps its own row (two analysts in parallel are two rows); finished runs of a role fold into one.
+  const grouped = new Map<string, Role>()
   for (const r of byId.values()) {
-    const prev = byName.get(r.name)
-    byName.set(r.name, prev ? { ...r, runs: prev.runs + 1 } : r)
+    const k = r.running ? `running:${r.id}` : r.name
+    const prev = grouped.get(k)
+    grouped.set(k, prev ? { ...r, runs: prev.runs + 1 } : r)
   }
-  const roles = [...byName.values()].sort((a, b) => (a.running === b.running ? a.start - b.start : a.running ? -1 : 1))
+  const roles = [...grouped.values()].sort((a, b) => (a.running === b.running ? a.start - b.start : a.running ? -1 : 1))
   const checks = ev.filter(e => e.state === 'check').slice(-6)
   const closed = ev.at(-1)?.state === 'done' && ev.at(-1)?.note === 'ticket closed'
   return { phase, closed, waiting, roles, checks, recent: ev.slice(-4), start: ev[0] ? secs(ev[0]) : 0 }
@@ -182,7 +184,7 @@ export const register: Register = on => {
     const open = await read($, unfolded)
     const shown = await read($, entry)
     const viewing = e.props.view?.agentId
-    const held = new Set((await $.agent.list().catch(() => [])).map(a => a.id))
+    const held = new Map((await $.agent.list().catch(() => [])).map(a => [a.id, a.description] as const))
     const width = e.props.bodyColumns ?? COLUMNS
     const frame = { width, paddingLeft: 2, paddingRight: 2, paddingTop: 1 } as const
     const W = Math.max(30, width - 4)
@@ -245,21 +247,21 @@ export const register: Register = on => {
               const name = `${r.name}${r.runs > 1 ? ` ×${r.runs}` : ''}`
               const nameWidth = Math.max(10, name.length)
               const room = W - 2 - nameWidth - 1 - right.length - 1
-              const summary = r.running ? 'running…' : r.note || 'no summary'
+              const summary = r.running ? held.get(r.id) || 'running…' : r.note || 'no summary'
               // A role Claude Code still holds opens in the main view, as from the tasks list; else it unfolds here.
               const press = async () => {
                 if (live && !(await $.ui.view({ agentId: r.id })).deny) return
-                await update($, unfolded, x => (x === r.name ? null : r.name))
+                await update($, unfolded, x => (x === r.id ? null : r.id))
               }
               return (
                 <Box flexDirection="column">
-                  <Button key={`role-${r.name}`} plain onPress={() => { void press() }}>
+                  <Button key={`role-${r.id}`} plain onPress={() => { void press() }}>
                     <Text color={r.running ? C.running : C.done}>{r.running ? '● ' : '✓ '}</Text>
                     <Text color={r.running ? C.running : C.text} bold={r.running || r.id === viewing}>{name.padEnd(nameWidth)} </Text>
                     <Text color={r.running ? C.running : C.dim}>{cut(summary, room).padEnd(Math.max(0, room))} </Text>
                     <Text color={C.dim}>{right}</Text>
                   </Button>
-                  {open === r.name && detail}
+                  {open === r.id && detail}
                 </Box>
               )
             })}
@@ -348,7 +350,7 @@ export const register: Register = on => {
     }
 
     const v = analyse(events)
-    const unfoldedRole = v.roles.find(r => r.name === open)
+    const unfoldedRole = v.roles.find(r => r.id === open)
     const detail = unfoldedRole ? await roleDetail(unfoldedRole) : null
     if (epic) return epicView(v, detail)
     const status = v.closed ? 'done' : v.waiting ? (v.waiting.state === 'blocked' ? 'blocked' : 'waiting') : 'running'

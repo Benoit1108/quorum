@@ -115,7 +115,7 @@ test('a role Claude Code still holds opens in the main view', async ($, on) => {
   on('agent.list', () => ({ value: [{ id: 'a2', type: 'quorum:backend', status: 'running', description: 'backend', kind: 'local_agent', taskStatus: 'running', label: '', startTime: 0, cwd: '/', hasRow: true, tokenCount: 0, tokenSamples: [] }] }))
   on('ui.view', (_: unknown, e: any) => { viewed.push(e); return { value: {} } })
   const ui = await mountTicket($, on)
-  await ui.press({ key: 'role-backend' })
+  await ui.press({ key: 'role-a2' })
   expect(viewed).toEqual([{ agentId: 'a2' }])
   await ui.unmount()
 })
@@ -157,4 +157,16 @@ test('an epic refining shows its analysts, and a GitHub key reads #n', async ($,
   expect(await ui.find({ type: 'Button', text: /analyst.*running/ })).toBeTruthy()
   expect(await ui.find({ type: 'Button', text: /1 #2 Share token/ })).toBeTruthy()
   await ui.unmount()
+})
+
+test('two analysts running in parallel are two rows; finished runs of a role fold into one', () => {
+  const ev = [
+    { ts: '2026-12-04T12:14:00+01:00', key: '1', phase: 'refine', who: 'analyst', state: 'start', note: '', agent_id: 'x1', auto: true },
+    { ts: '2026-12-04T12:14:01+01:00', key: '1', phase: 'refine', who: 'analyst', state: 'start', note: '', agent_id: 'x2', auto: true },
+  ]
+  expect(analyse(ev).roles.map(r => r.id)).toEqual(['x1', 'x2'])
+  const done = [...ev, ...ev.map(e => ({ ...e, state: 'done', ts: '2026-12-04T12:20:00+01:00' }))]
+  const roles = analyse(done).roles
+  expect(roles.length).toBe(1)
+  expect(roles[0]?.runs).toBe(2)
 })
