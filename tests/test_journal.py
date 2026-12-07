@@ -128,6 +128,12 @@ class SessionHookTest(unittest.TestCase):
         self.assertFalse((self.archive_dir / "sessions" / "s1").exists())
         self.assertFalse((self.pointers / "s1").exists())
 
+    def test_recording_a_child_ticket_keeps_the_epic_session_on_the_epic(self):
+        base = {"session_id": "s4", "cwd": self.tmp.name, "hook_event_name": "PostToolUse"}
+        self.run_hook({**base, "tool_input": {"command": 'python3 "$Q/archive.py" new ACME-1 --kind epic --if-missing'}})
+        self.run_hook({**base, "tool_input": {"command": 'python3 "$Q/archive.py" new ACME-7 --epic ACME-1 --if-missing --title x'}})
+        self.assertEqual((self.archive_dir / "sessions" / "s4").read_text(), "ACME-1")
+
     def test_an_attach_command_from_the_configuration(self):
         self.config.write_text(self.config.read_text() + "attach: {commands: [team-journal]}\n")
         base = {"session_id": "s2", "cwd": self.tmp.name, "hook_event_name": "PostToolUse"}

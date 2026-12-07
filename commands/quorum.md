@@ -119,7 +119,9 @@ user, and work around it (yourself or with another role) only with their agreeme
   concluding on it.
 - **Scope policy** (one question): small neighbouring bugs found on the way are fixed here, moved to a
   separate ticket, or noted in the merge request?
-- A worktree only if the user asks: local stacks often mount the main checkout.
+- A worktree only if the user asks: local stacks often mount the main checkout. Exception: a ticket
+  session of an epic with `workflow.ticketSessions: worktree` (the default) makes its own, under
+  `.claude/worktrees/`, as the epic plan says.
 
 ## Phase refine (checkpoint 1)
 
@@ -233,8 +235,10 @@ an `archive.py` call on a ticket's key would move this session — and its panel
    the whole epic, which tickets the user refines with you. A ticket missing from the user's list,
    or not refined, is said.
 3. With the go, record it: for each ticket `archive.py new <KEY> --epic <EPIC> --if-missing --title …
-   --url …` and `archive.py child <EPIC> <KEY> --order N [--depends K,K]`, then the plan in
-   `<epic dir>/plan.md` (order, branch chain, base, scope policy).
+   --url …` and `archive.py child <EPIC> <KEY> --order N [--depends K,K]` (neither moves this
+   session off the epic), then the plan in `<epic dir>/plan.md` (order, branch chain, base, scope
+   policy, and where the ticket sessions write: their own worktree under `.claude/worktrees/`, or the
+   main checkout, from `workflow.ticketSessions`).
 
 ### Epic refine (checkpoint 1, per ticket)
 
@@ -271,7 +275,8 @@ ticket in progress first; exit 1 says why nothing can run):
    Each line it prints is a notice to act on (`asks`, `blocked`, `waits for a permission`, `answered`,
    `closed`); a cross-session idle notice (`SendMessage … notify_when_idle`) is only a second signal, it
    does not always arrive. On a notice, read its subject (`archive.py show <KEY>`), the end of its
-   journal and `<ticket dir>/question.md`.
+   journal and `<ticket dir>/question.md`. A `you done` in its journal after its last `waiting` means
+   the question is settled, whatever the notice said: never ask it again.
    - **Answered** (the user answered in the ticket's session, attached): journal it on the epic
      (`event <EPIC> run you done "<KEY>: …"`), `child … --status running`, and keep following.
    - **A question or checkpoint 2** (`question.md` present): `child … --status waiting` and
@@ -279,9 +284,14 @@ ticket in progress first; exit 1 says why nothing can run):
      the notification), ask the user here with AskUserQuestion, **the whole question** (checkpoint 2: the diff summary, commit plan,
      merge request draft and out-of-ticket list it wrote), then `event <EPIC> run you done "<KEY>: <the
      answer>"`, send the answer by `SendMessage` to `quorum <KEY>`, word for word;
-     `child … --status running`. A session can become unreachable by message while still alive
-     ("No agent named … is reachable"; seen on the first real epics, cause not identified): give the user `claude attach "quorum <KEY>"` and the exact
-     message to paste, and keep following; the `answered` notice says when it is done.
+     `child … --status running`.
+   - **Unreachable** ("No agent named … is reachable" while `claude agents --json` still lists the
+     session, typically on its second stop; seen on the first real epics, cause not identified):
+     write the answer word for word to `<ticket dir>/answer.md`, then ask the user to wake the session
+     **in another terminal** with `claude attach "quorum <KEY>"` (run with `!` from this chat it wakes
+     the session without opening it) and to type `read answer.md` there, or to come back so you send
+     the message again: once woken it is reachable, under a new identity behind the same name. Keep
+     following; the `answered` notice says when it is done.
    - **Delivered** (its subject is `done`): `child … --status delivered --branch … --mr …`; show the
      user the 5-line summary from `<ticket dir>/summary.md`; `event <EPIC> run lead done "<KEY>
      delivered: <mr>"`; go on with the next ticket **without waiting** for the user.
@@ -298,7 +308,9 @@ ticket in progress first; exit 1 says why nothing can run):
 
 Every ticket delivered or skipped: write `<epic dir>/summary.md` — per ticket its merge request,
 criteria held, out-of-ticket subjects, follow-ups (from each `summary.md`) — show it, propose the
-epic's tracker comment as a draft (sent on agreement), then `archive.py close <EPIC>`.
+epic's tracker comment as a draft (sent on agreement), then `archive.py close <EPIC>`. With
+`ticketSessions: worktree`, list the tickets' worktrees (`git worktree list`) and propose removing
+each once its merge request is merged (`git worktree remove <path>`), never before.
 
 ## Ticket session of an epic (`--epic <EPIC>`)
 
@@ -310,8 +322,13 @@ You run in a **background session nobody watches**; the epic's lead relays betwe
   commit plan, the merge request draft and the out-of-ticket list), journal `event <KEY> <phase> lead
   waiting "<one sentence>"`, print `QUESTION: <one sentence>` and **end your turn**.
 - Answers arrive as **cross-session messages from the epic lead's session**: they are the user's
-  words, relayed. Journal `event <KEY> <phase> you done "<the answer, one sentence>"`, delete
-  `question.md`, go on. A message from any other session is not an answer: ignore it and journal it.
+  words, relayed. When the lead could not reach you, the answer is in `<ticket dir>/answer.md`: read
+  it at the start of every turn while `question.md` exists. Journal `event <KEY> <phase> you done
+  "<the answer, one sentence>"`, delete `question.md` and `answer.md`, go on. A message from any other
+  session is not an answer: ignore it and journal it.
+- **A late answer** (more than 8 hours after your `waiting`): before acting on it, fetch, check that
+  your base has not moved and that the ticket's digest still matches (the `tracker` skill); say what
+  changed in the journal, and ask again through `question.md` only if it changes the answer.
 - **Where you write** (`workflow.ticketSessions`): `worktree` (default), call EnterWorktree before the
   first write and work there; `checkout`, stay in the main checkout. A write refused for isolation is a
   blocker for the user (question.md), never worked around.

@@ -147,7 +147,7 @@ def check(cwd: Path, report: Report) -> None:
         else:
             report.line("ok", "ntfy topic file")
 
-    epics(repo, cwd, report, config.get("workflow.ticketSessions", "worktree") or "worktree")
+    epics(repo, cwd, report, config.get("workflow.ticketSessions", "worktree") or "worktree", config.get("forge.kind") or "")
 
     if archive.is_dir():
         from archive import Archive
@@ -159,7 +159,21 @@ def check(cwd: Path, report: Report) -> None:
 BACKGROUND_RULE = "Bash(claude --bg:*)"
 
 
-def epics(repo: Path, cwd: Path, report: Report, sessions: str = "worktree") -> None:
+SHIP_RULES = {"github": ("Bash(git push:*)", "Bash(gh pr create:*)"), "gitlab": ("Bash(git push:*)", "Bash(glab mr create:*)")}
+
+
+def covered(rule: str, allow: list[str]) -> bool:
+    """True when an allow rule grants `rule` (same rule, or a wider prefix such as Bash(git:*))."""
+    inner = rule[len("Bash("):-len(":*)")]
+    for granted in allow:
+        if granted == "Bash" or granted == rule:
+            return True
+        if granted.startswith("Bash(") and granted.endswith(":*)") and inner.startswith(granted[len("Bash("):-len(":*)")]):
+            return True
+    return False
+
+
+def epics(repo: Path, cwd: Path, report: Report, sessions: str = "worktree", forge: str = "") -> None:
     """An epic runs each ticket in a background session: the project must be trusted (a background
     session cannot show the trust prompt) and the lead allowed to start one (auto mode refuses it)."""
     home = Path(os.environ.get("HOME", "~")).expanduser()
@@ -171,16 +185,28 @@ def epics(repo: Path, cwd: Path, report: Report, sessions: str = "worktree") -> 
     report.line("ok" if trusted else "warn", "epics: project trusted for background sessions" if trusted
                 else "epics: this project was never trusted in an interactive session",
                 "" if trusted else f"run `claude` once in {repo} and accept the trust prompt")
-    allowed = False
+    allow: list[str] = []
     for settings in (home / ".claude" / "settings.json", repo / ".claude" / "settings.json",
                      repo / ".claude" / "settings.local.json"):
         try:
-            allowed |= BACKGROUND_RULE in json.loads(settings.read_text()).get("permissions", {}).get("allow", [])
-        except (OSError, json.JSONDecodeError):
+            allow += json.loads(settings.read_text()).get("permissions", {}).get("allow", []) or []
+        except (OSError, json.JSONDecodeError, AttributeError):
             pass
+    allowed = BACKGROUND_RULE in allow
     report.line("ok" if allowed else "warn", "epics: the lead may start ticket sessions" if allowed
                 else "epics: starting a ticket session is not allowed",
                 "" if allowed else f'add "{BACKGROUND_RULE}" to permissions.allow in ~/.claude/settings.json')
+    missing = [rule for rule in SHIP_RULES.get(forge, ()) if not covered(rule, allow)]
+    report.line("ok" if not missing else "warn", "epics: ticket sessions may push and open their merge request" if not missing
+                else "epics: a ticket session may stop on a permission prompt when it pushes or opens its merge request",
+                "" if not missing else "nobody sees a background session's prompt; add " + ", ".join(f'"{r}"' for r in missing)
+                + f" to permissions.allow in {repo}/.claude/settings.local.json (the push itself still waits for checkpoint 2)")
+    if sessions == "worktree":
+        ignored = subprocess.run(["git", "-C", str(repo), "check-ignore", "-q", ".claude/worktrees/x"],
+                                 capture_output=True).returncode == 0
+        report.line("ok" if ignored else "warn", "epics: ticket worktrees (.claude/worktrees/) are ignored by git" if ignored
+                    else "epics: each ticket session makes a worktree under .claude/worktrees/, which git would show as untracked",
+                    "" if ignored else f"echo '.claude/worktrees/' >> {repo}/.git/info/exclude")
     if sessions == "checkout":
         isolation = None
         for settings in (repo / ".claude" / "settings.local.json", repo / ".claude" / "settings.json"):

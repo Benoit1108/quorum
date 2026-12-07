@@ -45,4 +45,9 @@ comment, no ticket reference in code.
    reviewers (`forge.reviewers`), draft or not (a ready merge request is not a draft). No attribution.
 4. The tracker status to propose and, if useful, a draft comment.
 
+Before returning, **check every factual sentence** of the commit bodies and the merge request against
+the diff and the code around it: where a behaviour lives (a route, a middleware, a shared helper),
+what is or is not returned, what else uses it (search the callers). A sentence you cannot point to in
+the code is removed or rewritten; "nothing else does X" needs the search that proves it.
+
 Verdict `ready`, or `blocked` with your open questions.

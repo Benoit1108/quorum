@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Hooks that follow a ticket through a session.
 
-  PostToolUse (Bash)          an `archive.py new|event <KEY>` attaches the session to the ticket,
+  PostToolUse (Bash)          an `archive.py new|event <KEY>` attaches the session to the ticket
+                              (not `new <KEY> --epic <EPIC>`, the epic's lead recording a child),
                               `archive.py close <KEY>` detaches it; a `waiting` or `blocked` event
                               notifies the user.
   SubagentStart / Stop        journal every quorum role of the attached ticket (scripts/journal.py).
@@ -97,6 +98,8 @@ def handle(payload: dict) -> None:
             verb, rest = other
             rest = rest[:1]  # its own arguments are not archive.py's: attach or detach only
         key = rest[0] if rest else ""
+        if verb == "new" and "--epic" in rest:
+            return  # the epic's lead records a child ticket: its session stays on the epic
         pointer = journal.pointer_file(session, Path(config.get("panel.pointers", str(journal.POINTERS))).expanduser())
         if verb == "close":
             link.unlink(missing_ok=True)

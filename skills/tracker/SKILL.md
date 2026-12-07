@@ -44,6 +44,15 @@ every comment in order, each as `<author> <date>` and its body.
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/archive.py" set <KEY> --digest sha256:…
 ```
 
+GitHub, in one command (`gh issue view` always with `--json`: without it, it fails on repositories
+that still have classic Projects):
+
+```bash
+gh issue view <n> -R <forge.project> --json body,comments \
+  --jq '.body, (.comments[] | "--- \(.author.login) \(.createdAt)\n\(.body)")' \
+  | python3 "${CLAUDE_PLUGIN_ROOT}/scripts/archive.py" digest
+```
+
 Record it after the refinement. Before development and before shipping, compute it again: a different
 digest means the ticket moved under the team (description edited, or a comment added since). Say which
 of the two changed and what it says, then ask the user before going on; a comment that changes nothing

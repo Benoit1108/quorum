@@ -61,6 +61,17 @@ class DoctorTest(unittest.TestCase):
         result = self.run_doctor(config, prepare)
         self.assertIn("✓ epics: project trusted", result.stdout)
         self.assertIn("✓ epics: the lead may start ticket sessions", result.stdout)
+        self.assertIn('! epics: a ticket session may stop on a permission prompt', result.stdout)
+        self.assertIn('"Bash(gh pr create:*)"', result.stdout)
+        self.assertIn("! epics: each ticket session makes a worktree", result.stdout)
+        def ship(base):
+            prepare(base)
+            (base / ".claude" / "settings.json").write_text('{"permissions": {"allow": ["Bash(claude --bg:*)", "Bash(git:*)", "Bash(gh pr create:*)"]}}')
+            (base / "repo" / ".git" / "info").mkdir(parents=True, exist_ok=True)
+            (base / "repo" / ".git" / "info" / "exclude").write_text(".claude/worktrees/\n")
+        result = self.run_doctor(config, ship)
+        self.assertIn("✓ epics: ticket sessions may push and open their merge request", result.stdout)
+        self.assertIn("✓ epics: ticket worktrees (.claude/worktrees/) are ignored by git", result.stdout)
 
     def test_ticket_sessions_in_the_main_checkout_need_the_isolation_lifted(self):
         config = ("schema: 1\nname: acme\narchive: ARCHIVE\nowner: {language: en}\n"
