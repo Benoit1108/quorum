@@ -37,6 +37,7 @@ checks:
   back:
     paths: ["api/**"]
     root: api
+    preflight: "make ping"     # fails when the environment does not serve this checkout: checks skipped, with a warning
     test: "make test"
     integration: "make test-integration"
     lint: "make lint FILES='{files}'"   # {files}: touched files, relative to root

@@ -130,7 +130,10 @@ Read this before installing. A plugin runs with your permissions.
   - in a background session (`claude --bg`), `ask_guard.py` **refuses** AskUserQuestion: nobody would see the
     dialog; the session writes its question to the archive for the epic's lead to relay;
   - at the end of a turn, `end_of_turn.py` **runs the commands of your configuration** (`checks.*`) on
-    the files you touched. Only commands you wrote in your own configuration are run.
+    the files this session wrote (Edit, Write, its roles included), and on nothing if it wrote none.
+    Only commands you wrote in your own configuration are run. A failed `preflight`, a broken
+    environment (container not running, variable missing) or the same failures as the last block
+    only warn.
 - **Epics start Claude Code sessions**: for an epic, the lead runs `claude --bg` once per ticket. Each
   is a full session with your permissions and default permission mode, running in the background
   until it delivers its ticket; the lead sends it your answers as cross-session messages.

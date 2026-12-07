@@ -103,6 +103,15 @@ def check(cwd: Path, report: Report) -> None:
             found = shutil.which(first) or (root / first).exists() or first in ("make", "cd", "docker")
             report.line("ok" if found else "warn", f"checks.{zone}.{name}: {command}",
                         "" if found else f"`{first}` not found from {root}")
+        if settings.get("preflight"):
+            try:
+                result = subprocess.run(settings["preflight"], shell=True, cwd=root, capture_output=True, text=True, timeout=60)
+                passed, detail = result.returncode == 0, (result.stdout + result.stderr).strip()[-300:]
+            except subprocess.TimeoutExpired:
+                passed, detail = False, "timed out after 60 s"
+            report.line("ok" if passed else "warn", f"checks.{zone}.preflight: {settings['preflight']}",
+                        "" if passed else f"the environment does not serve this checkout; end-of-turn checks of {zone} "
+                        f"will be skipped: {detail}")
 
     for kind in ("guides", "rules", "decisions"):
         for folder in config.get(f"knowledge.{kind}", []) or []:

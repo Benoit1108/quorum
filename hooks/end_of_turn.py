@@ -33,16 +33,39 @@ def main() -> int:
                 return 0
         repo = Path(subprocess.run(["git", "-C", str(cwd), "rev-parse", "--show-toplevel"],
                                    capture_output=True, text=True, timeout=10).stdout.strip() or cwd)
+        files = eot.touched_files(repo)
+        transcript = payload.get("transcript_path")
+        written = eot.session_files(Path(transcript).expanduser(), repo) if transcript else None
+        if written is not None:
+            files = [f for f in files if f in written]
+        if not files:
+            return 0
         checks = config.get("checks", {})
-        failures = eot.run(repo, eot.plan(checks, eot.touched_files(repo)), checks)
+        failures, warnings = eot.run(repo, eot.plan(checks, files), checks)
+        last = journal.session_file(config.archive, payload.get("session_id") or "-").with_suffix(".stop")
+        print_ = eot.fingerprint(failures) if failures else ""
+        repeated = bool(failures) and last.is_file() and last.read_text().strip() == print_
+        last.parent.mkdir(parents=True, exist_ok=True)
+        last.write_text(print_)
     except Exception as error:  # noqa: BLE001 — a broken check must not trap the session
         print(f"quorum end_of_turn: {error}", file=sys.stderr)
         return 0
+    notes = []
     if failures and how == "advise":
-        print(json.dumps({"systemMessage": "quorum end-of-turn checks fail, expected before the developer's report "
-                          "(red tests):\n\n" + "\n\n".join(failures)[:2000]}))
+        notes.append("quorum end-of-turn checks fail, expected before the developer's report (red tests):\n\n"
+                     + "\n\n".join(failures))
+    elif failures and repeated:
+        notes.append("quorum end-of-turn checks still fail as at the last block, unchanged (not blocking again):\n\n"
+                     + "\n\n".join(failures))
     elif failures:
-        print(json.dumps({"decision": "block", "reason": "quorum end-of-turn checks failed on the files you touched; fix them before handing back:\n\n" + "\n\n".join(failures)}))
+        print(json.dumps({"decision": "block", "reason": "quorum end-of-turn checks failed on the files you touched; "
+                          "fix them before handing back:\n\n" + "\n\n".join(failures + warnings)}))
+        return 0
+    if warnings:
+        notes.append("quorum end-of-turn: the environment, not the code, failed (fix it or switch the stack to this "
+                     "checkout; nothing to change in the code for this):\n\n" + "\n\n".join(warnings))
+    if notes:
+        print(json.dumps({"systemMessage": "\n\n".join(notes)[:3000]}))
     return 0
 
 

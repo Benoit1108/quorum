@@ -216,6 +216,10 @@
               ]
             },
             "description": "Checks run on touched files before a turn ends (default: lint, types). A command may use {files}."
+          },
+          "preflight": {
+            "type": "string",
+            "description": "Command that succeeds only when the environment serves this checkout (container up, variables set). When it fails, the end-of-turn checks of the zone are skipped with a warning; the doctor runs it."
           }
         }
       }
