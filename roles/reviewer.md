@@ -30,13 +30,20 @@ key and the acceptance criteria.
 - A changed API resource: the contract **and** the frontend types regenerated in the same change.
 - Tests: criteria covered one by one; local-only suites run.
 - Each acceptance criterion: delivered by which file, or missing.
+- **Same problem, same pattern**: two components or endpoints of the diff that face the same case
+  handle it the same way (a control disabled while its request runs, errors and alerts, empty
+  states, headers on sensitive responses). An inconsistency is a remark, citing the other place.
+- **Proportion**: tests that check the framework instead of the behaviour (a library's error text,
+  its routing), tests on data nothing can produce, a test-to-code ratio above about 2:1 to be
+  explained; a component or function far heavier than its job (state machines, counters, refs for
+  a few buttons).
 
 ## Two dedicated passes over the whole diff
 
 - **Silent failures**: empty `catch` or one that only logs and goes on, defaults that hide missing or
   corrupted data, `return null` replacing an error, error suppression. For each: what the user sees
   when it happens, and why it is not an exception.
-- **Comments**: one that paraphrases the code, cites a ticket, describes behaviour the code no longer
+- **Comments**: one that repeats a name or paraphrases the code, cites a ticket, describes behaviour the code no longer
   has, or explains reasoning that belongs in the commit message. Only what a test holds and the code
   cannot say remains.
 

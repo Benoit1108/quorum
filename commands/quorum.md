@@ -117,8 +117,15 @@ user, and work around it (yourself or with another role) only with their agreeme
   ones need the user's agreement for this ticket. What can only be proven where access is refused
   becomes a request in the tracker comment. Check how fresh a copied environment is before
   concluding on it.
-- **Scope policy** (one question): small neighbouring bugs found on the way are fixed here, moved to a
-  separate ticket, or noted in the merge request?
+- **Scope policy**: by default, a problem found on the way that costs a few lines and is safe to
+  change here (a missing header, an inconsistent guard, a typo in a message) **is fixed in the
+  ticket**, whatever its kind, and listed in the merge request; anything bigger goes to the
+  **follow-up register** (below), never only into a merge request note. Ask only when the user's
+  project or the ticket says otherwise.
+- **Follow-up register**: `<subject dir>/followups.md` (the epic's directory in an epic), one line per
+  subject: an id (`F1`…), the place (`file:line`), the problem, why it was not fixed here, the ticket
+  that found it. Check the register before adding a line: an existing subject gets the new ticket
+  appended, not a second line.
 - A worktree only if the user asks: local stacks often mount the main checkout. Exception: a ticket
   session of an epic with `workflow.ticketSessions: worktree` (the default) makes its own, under
   `.claude/worktrees/`, as the epic plan says.
@@ -130,8 +137,11 @@ user, and work around it (yourself or with another role) only with their agreeme
 2. The user refines the ticket with whoever owns it (or with you: then ask the agenda as questions,
    see above). Wait until they say it is done.
 3. `analyst` in mode `after-refinement`. If a point remains open, development does not start.
-4. **Checkpoint 1**: show the testable criteria, the split, the specialists planned. Ask for the go.
-   Without a go, stop there.
+4. **Checkpoint 1**: show the testable criteria (with their ids and kinds), the split, the
+   specialists planned, and the **criteria comment** for the ticket: the numbered list, as the
+   `tracker` skill drafts it. The go publishes that comment on the ticket (it is the write the user
+   approves) and starts development. Without a go, stop there. Tests, commits and the merge request
+   cite only ids found in that comment.
 
 **Support ticket framed with you** (no separate refinement): steps 2 and 3 merge into checkpoint 1;
 you ask the analyst's choices as questions and write the criteria from the answers.
@@ -152,6 +162,12 @@ Default order, each role briefed as above:
    parallel only if the contract was frozen at analysis.
 4. `ux`, `a11y`, `security`: only those the analyst asked for, in parallel, on the diff obtained.
    Their **blocking** remarks go back to the developer concerned.
+5. **Browser checks**: the criteria of kind `browser`, when the zone has `checks.<zone>.browser`.
+   `tester` in mode `browser` drives the served application with a script in a real browser and
+   reports each criterion passed or failed, with its proof (screenshot path, downloaded file, focus
+   reached). A failure goes back to the developer like a red test. Without `browser` in the
+   configuration, or when the application cannot be served, say so: these criteria then join the
+   `human` ones in the merge request, under "to check by hand".
 
 The end-of-turn check stays quiet while a role runs: wait for it without asking the user again.
 
@@ -173,8 +189,8 @@ decides.
    analyst: final checks, executable commit plan, merge request draft, tracker status. Compare each
    commit message and the description with the criteria: a statement copied from the ticket and false
    on the diff, or a forgotten case, goes back to the shipper.
-2. **Checkpoint 2**: show the diff summary, the commit plan, the merge request draft and the list of
-   out-of-ticket subjects decided on the way. The user may approve everything, or the commits only.
+2. **Checkpoint 2**: show the diff summary, the commit plan, the merge request draft, the small
+   fixes made on the way and the lines added to the follow-up register. The user may approve everything, or the commits only.
 3. With the go, **you** run the commit plan (no tool attribution), then check that each commit passes
    static analysis alone: check out each commit detached in the main checkout (clean tree), run the
    analysis, come back to the branch. Then push and open the merge request with the `mr` skill.
@@ -231,7 +247,9 @@ an `archive.py` call on a ticket's key would move this session — and its panel
    criteria present). Tickets already done in the tracker are proposed as skipped.
 2. Propose the **plan**, one question per point (four per call at most), your recommendation first:
    the order with its reasons (tracker links versus dependencies you found in the code), the branches
-   (a stacked chain, each ticket from the previous one, or each from the base), the scope policy for
+   — recommended: **a graph**, each ticket branched from the ticket it really depends on (the one
+   whose code it needs), or from the base when it needs none; a straight chain only when each ticket
+   needs the previous one — so reviews move in parallel. The scope policy for
    the whole epic, which tickets the user refines with you. A ticket missing from the user's list,
    or not refined, is said.
 3. With the go, record it: for each ticket `archive.py new <KEY> --epic <EPIC> --if-missing --title …
@@ -246,8 +264,10 @@ an `archive.py` call on a ticket's key would move this session — and its panel
   agenda with the user as questions, as in phase refine. A decision that holds for several tickets
   goes to `<epic dir>/decisions.md` (one line each, with the tickets concerned).
 - `analyst` in `after-refinement` mode, then **checkpoint 1 for each ticket**: its testable criteria,
-  its split, its specialists. With the go, write them to `<ticket dir>/criteria.md` and record the
-  ticket's digest (`set <KEY> --digest`).
+  its split, its specialists, its criteria comment. With the go, publish that comment on the ticket
+  (`tracker` skill), write the criteria to `<ticket dir>/criteria.md` and record the ticket's digest
+  (`set <KEY> --digest`) after the comment, so it does not read as drift. When `decisions.md` holds
+  decisions shared by several tickets, propose one comment on the epic too, listing them.
 - No code starts before every ticket that will run has its checkpoint 1.
 
 ### Epic run
@@ -256,7 +276,8 @@ an `archive.py` call on a ticket's key would move this session — and its panel
 ticket in progress first; exit 1 says why nothing can run):
 
 1. **Drift check**: fetch; compare the ticket's digest with the tracker, and the files analysed with
-   the base it will start from (the previous ticket's branch head in a chain). A change that alters
+   the base it will start from (the branch head of the ticket it depends on, or the base when it
+   depends on none). A change that alters
    the analysis: `analyst` in `delta` mode here, a short point with the user, `criteria.md` updated.
 2. **Start its session** (allowed by the rule `Bash(claude --bg:*)`; the doctor checks it):
    ```bash
@@ -308,7 +329,9 @@ ticket in progress first; exit 1 says why nothing can run):
 
 Every ticket delivered or skipped: write `<epic dir>/summary.md` — per ticket its merge request,
 criteria held, out-of-ticket subjects, follow-ups (from each `summary.md`) — show it, propose the
-epic's tracker comment as a draft (sent on agreement), then `archive.py close <EPIC>`. With
+epic's tracker comment as a draft (sent on agreement), and one **follow-up ticket draft** per line of
+`followups.md` still open (`tracker` skill, sent on agreement; the register line gets the new key),
+then `archive.py close <EPIC>`. With
 `ticketSessions: worktree`, list the tickets' worktrees (`git worktree list`) and propose removing
 each once its merge request is merged (`git worktree remove <path>`), never before.
 

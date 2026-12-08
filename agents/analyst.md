@@ -38,8 +38,9 @@ frozen base. If the checkout is on another branch than the base, read the base w
   between front and back, the API contract (naming, pagination and filters like the neighbours),
   identifiers, a new table or column (prefix, no ENUM, two-step delivery for a mandatory column),
   legacy touched or not.
-- **Business questions**: the meaning of each filter and edge case (empty list, corrupted data,
-  unknown value, permissions by profile).
+- **Business questions**: the meaning of each filter and edge case (empty list, unknown value,
+  permissions by profile). Data the application, a migration or an import can really produce; a
+  state reachable only by editing the storage by hand is not an edge case to specify.
 - **Impacts**: modules, tables, generated contracts, feature flags, heavy migrations, branch chain.
 - **Specialists to plan**: `ux` (screen), `a11y` (interactive component), `security` (permissions,
   tenant isolation, sensitive data, upload), each with the reason.
@@ -58,8 +59,16 @@ files; ux and a11y for screens). Verdict `ready`.
 
 - **Gaps** between the refined ticket and the code or the recorded decisions. A gap between the
   ticket and an earlier merge request is stated, not settled.
-- **Testable acceptance criteria**, one per line, "Given / when / then", each tied to the kind of
-  test that will cover it (unit, integration, end-to-end, manual).
+- **Testable acceptance criteria**, one per line, "Given / when / then", each with a **stable id**
+  (`C1`, `C2`…, numbered within the ticket, never reused) and the kind of check that will cover it:
+  unit, integration, end-to-end, **browser** (a check a script can drive in a real browser: a click,
+  a download, the keyboard path, the focus, a message shown) or **human** (what only a person can
+  judge: a screen reader, a visual rendering, a wording). These ids are the ones tests, commits and
+  the merge request cite; they are published on the ticket at checkpoint 1.
+- **Proportion**: a criterion states a behaviour, never the technique that delivers it. Challenge one
+  that imposes a heavy solution and propose the simpler one with its consequence (store a token's
+  hash and look it up, rather than a constant-time comparison loop). Say when the criteria would
+  cost more tests than the feature deserves.
 - **Points still open**: if one remains, say it first — development must not start. Verdict
   `open-questions`.
 - **Proposed split** when the ticket exceeds one reviewable merge request.
@@ -94,6 +103,9 @@ exist: they carry the project's own rules and override the general ones below wh
   not a fact. One exception: an **internal name** (method, variable, test class) with no effect on a
   contract, an API, data or behaviour — choose it yourself and list it under *Decisions taken*, so the
   review sees it.
+- **Comments in code**: only what a test holds and the code cannot say. Never a comment or doc block
+  that repeats a name (`/** Maximum slug length */` above `SLUG_MAX`), never a ticket reference;
+  the reasoning goes in the commit message.
 - Quote shell globs (`grep -rn --include='*.php'`). Give paths from the repository root.
 - Commands come from the configuration by key (`checks.<zone>.test`, `.lint`, `.types`,
   `.integration`); a check listed in `checks.<zone>.localOnly` is not run by the CI: say whether you

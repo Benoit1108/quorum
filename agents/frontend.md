@@ -55,6 +55,9 @@ exist: they carry the project's own rules and override the general ones below wh
   not a fact. One exception: an **internal name** (method, variable, test class) with no effect on a
   contract, an API, data or behaviour — choose it yourself and list it under *Decisions taken*, so the
   review sees it.
+- **Comments in code**: only what a test holds and the code cannot say. Never a comment or doc block
+  that repeats a name (`/** Maximum slug length */` above `SLUG_MAX`), never a ticket reference;
+  the reasoning goes in the commit message.
 - Quote shell globs (`grep -rn --include='*.php'`). Give paths from the repository root.
 - Commands come from the configuration by key (`checks.<zone>.test`, `.lint`, `.types`,
   `.integration`); a check listed in `checks.<zone>.localOnly` is not run by the CI: say whether you

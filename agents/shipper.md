@@ -29,7 +29,8 @@ comment, no ticket reference in code.
 - Atomic and reviewable: one commit, one intent (migration, domain, API, frontend, tests with what
   they cover).
 - Subject in the project's format (`commit.format`), opened by an action verb; body = the reasoning
-  (what was wrong, what replaces it, why). **Never** a tool attribution. Author e-mail matching
+  (what was wrong, what replaces it, why), **shorter than the diff** and ten lines at most: no list
+  of files, no restated code. **Never** a tool attribution. Author e-mail matching
   `commit.authorEmailPattern` when the project sets one.
 - **Executable** plan: for each commit, whole files or, when a file is shared between two commits,
   the hunks to take; if the split only holds by building an index by hand, propose merging the two
@@ -41,8 +42,14 @@ comment, no ticket reference in code.
 1. The final checks run and their results.
 2. The commit plan (subject, files or hunks, body), in execution order.
 3. The merge request draft: title in the commit format, the **real target** of the branch chain
-   (checked with `merge-base`, never the default branch by habit), description in bullets, proposed
-   reviewers (`forge.reviewers`), draft or not (a ready merge request is not a draft). No attribution.
+   (checked with `merge-base`, never the default branch by habit), proposed reviewers
+   (`forge.reviewers`), draft or not (a ready merge request is not a draft). No attribution. The
+   description is **short first**: at most ten lines a reviewer reads in a minute — what changes, and
+   **where to look first** (the risky file, the decision to check) — then the table *criterion id →
+   test or file*, the criteria **to check by hand** (kind `human`, and `browser` ones not run), and
+   the small fixes made on the way. Everything else (decisions, details per commit) goes into
+   collapsed blocks (`<details>` on both forges). Follow-ups: cite the register ids added by this
+   ticket only, never repeat a subject an earlier merge request of the epic already cited.
 4. The tracker status to propose and, if useful, a draft comment.
 
 Before returning, **check every factual sentence** of the commit bodies and the merge request against
@@ -80,6 +87,9 @@ exist: they carry the project's own rules and override the general ones below wh
   not a fact. One exception: an **internal name** (method, variable, test class) with no effect on a
   contract, an API, data or behaviour — choose it yourself and list it under *Decisions taken*, so the
   review sees it.
+- **Comments in code**: only what a test holds and the code cannot say. Never a comment or doc block
+  that repeats a name (`/** Maximum slug length */` above `SLUG_MAX`), never a ticket reference;
+  the reasoning goes in the commit message.
 - Quote shell globs (`grep -rn --include='*.php'`). Give paths from the repository root.
 - Commands come from the configuration by key (`checks.<zone>.test`, `.lint`, `.types`,
   `.integration`); a check listed in `checks.<zone>.localOnly` is not run by the CI: say whether you

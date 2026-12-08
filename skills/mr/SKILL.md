@@ -89,7 +89,10 @@ The commit format (`commit.format`), even if the forge does not lint titles. Exa
 
 Unless the repository has an MR template (`.gitlab/merge_request_templates/`,
 `.github/pull_request_template.md`) or the workflow guide sets one: a factual bullet list of what
-the MR does, no decorative heading.
+the MR does, no decorative heading, **ten lines at most** above the fold, starting with where a
+reviewer should look first. Longer material (decisions, per-commit detail, criterion table when it
+is long) goes into `<details><summary>…</summary>…</details>` blocks, which both forges collapse.
+When quorum's shipper drafted the description, keep its shape.
 
 - read the **ticket** in the tracker (`tracker.kind`, `tracker.site`) with the tools available, to
   frame the intent (summary, description, status);

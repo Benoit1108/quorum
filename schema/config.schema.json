@@ -220,6 +220,40 @@
           "preflight": {
             "type": "string",
             "description": "Command that succeeds only when the environment serves this checkout (container up, variables set). When it fails, the end-of-turn checks of the zone are skipped with a warning; the doctor runs it."
+          },
+          "browser": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "url"
+            ],
+            "description": "Browser checks of the zone: the tester drives the served application in a real browser for the criteria of kind browser.",
+            "properties": {
+              "serve": {
+                "type": "string",
+                "description": "Command that serves the application; left out when it is already served (a local stack)."
+              },
+              "url": {
+                "type": "string",
+                "description": "Where the served application answers."
+              },
+              "runner": {
+                "type": "string",
+                "description": "How to run Playwright (default: npx -y playwright@1.61.1)."
+              },
+              "browsers": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "chromium",
+                    "firefox",
+                    "webkit"
+                  ]
+                },
+                "minItems": 1,
+                "description": "Browsers to run each check in (default: chromium)."
+              }
+            }
           }
         }
       }
@@ -415,6 +449,14 @@
               "description": "File holding the ntfy topic (a topic is a secret: never inline it)."
             }
           }
+        },
+        "open": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "description": "Command that opens a background session in a new terminal tab; {session} is replaced by its id. Default: the first terminal found (gnome-terminal, ptyxis, konsole, wezterm, x-terminal-emulator, macOS Terminal)."
         }
       }
     },

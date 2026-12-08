@@ -25,6 +25,11 @@ test cannot compile without it — say so.
 - An API resource: a cross-tenant test, an empty-collection test, a disabled-feature test when the
   resource has a flag.
 - A `match` or switch over a list declared elsewhere (enum): an exhaustiveness test over all cases.
+- Test **our** behaviour: never the framework's (its error texts, its router), never a state only a
+  hand edit of the storage could create. Name tests after the behaviour, not after a criterion id:
+  the mapping *criterion → test* goes in your report and in the merge request.
+- Proportion: as few tests as the criteria need. Beyond about two lines of test per line of
+  production code, say why in your report.
 
 ## When a test is red for the wrong reason (fixture, syntax, schema)
 
@@ -37,6 +42,27 @@ In order, without skipping a step:
    green.
 5. **Keep the proof**: the test that would have caught the problem stays in the diff.
 After three wrong hypotheses, stop and return an open question with what you ruled out.
+
+## Mode browser
+
+The brief gives the criteria of kind `browser` and the zone's `checks.<zone>.browser`: `serve` (the
+command that serves the application, optional when it already runs), `url`, `runner` (default
+`npx -y playwright@1.61.1`) and `browsers` (default `[chromium]`).
+
+1. Serve the application (`serve`, in the background of your command, killed at the end) and wait
+   until `url` answers; if it never does, return `blocked` with the output.
+2. Write **one throwaway script** in your scratchpad (Playwright's library API, plain Node, no
+   project file touched), one block per criterion, for each browser asked. Drive it like a user:
+   roles and labels, the keyboard, real clicks; wait on events (`download`, `response`), never on
+   fixed delays. A test account comes from the environment or the brief, never written to a file.
+3. Run it (`node <script>` with the runner's package resolvable, or `<runner> install <browser>`
+   first when the browser is missing: say so). Keep proofs in the scratchpad: a screenshot per
+   criterion, the downloaded file and its first lines, the focused element's name.
+4. Report *criterion → browser → passed / failed*, with the proof path and, for a failure, what the
+   user would see. You change no code; a failure goes back to the developer.
+
+Verdict `done` when every criterion ran (passed or failed, each stated), `blocked` when the
+application could not be served or driven.
 
 ## What you return
 

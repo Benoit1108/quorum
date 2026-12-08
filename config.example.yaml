@@ -49,6 +49,10 @@ checks:
     test: "pnpm -C web test"
     lint: "pnpm -C web lint"
     types: "pnpm -C web type-check"
+    browser:                   # criteria of kind browser, driven in a real browser by the tester
+      serve: "pnpm -C web dev"
+      url: "http://localhost:5173"
+      browsers: [chromium, firefox]
 
 knowledge:
   guides: [docs/guides]
