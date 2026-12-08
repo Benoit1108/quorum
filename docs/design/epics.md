@@ -129,3 +129,28 @@ So the relay is:
    and goes on.
 
 Left to measure on the first real epic: the cost of one session per ticket.
+
+## Findings from the first real epic (2026-12-07)
+
+Two relay failures, both seen several times on one epic. To fix before the phase is called done.
+
+1. **The idle notice misses questions.** A ticket session that writes its question and, in the
+   same turn, keeps roles running in parallel never goes idle, so `notify_when_idle` never fires and
+   the epic lead never relays the question. The user found it by attaching to the session.
+   Fix: the epic lead watches the ticket journal for new `waiting` / `blocked` entries (a Monitor or
+   a background watcher, re-armed after each hit, ended when the subject is `done`) and treats the
+   idle notice as a secondary signal only. The `quorum` skill's *Follow it* step should say so.
+2. **A waiting session becomes unreachable.** Once the harness marks a ticket session `blocked`
+   (waiting for input or for a permission), cross-session messages to it fail with "not
+   reachable", by name and by id. The only way through was `claude attach <id>` and the user pasting
+   the answer, after which the session talked to the user directly (review questions, checkpoint 2,
+   push go) and the epic lead lost the thread.
+   Fix to choose: the ticket session must end its turn after `QUESTION:` without anything left that
+   waits for input; and the epic lead needs a fallback when a send fails: stop the session and
+   restart it with the answer in its prompt (`claude --bg … "/quorum:quorum <KEY> <phase> --epic
+   <EPIC>"` plus the answer), journaled as such.
+
+Also seen: a ticket session that ends its turn right after opening the merge request, before the
+pipeline result, `summary.md` and `close`; the epic lead had to send it back. And repeated idle
+notices for the same stop when re-subscribing to a session already idle: the lead should not
+re-subscribe in a loop but watch the journal or the pipeline instead.
