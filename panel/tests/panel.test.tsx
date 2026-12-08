@@ -85,8 +85,9 @@ test('the pane of an epic lists its tickets, what waits, and how to open its ses
   expect((await ui.find({ type: 'Text', text: /^EPIC ACME-100/ }))?.text).toContain('1/3 delivered')
   expect(await ui.find({ type: 'Button', text: /1 ACME-101.*!12/ })).toBeTruthy()
   expect(await ui.find({ type: 'Text', text: /checkpoint 2: commit plan/ })).toBeTruthy()
-  expect(await ui.find({ type: 'Text', text: /claude attach "quorum ACME-102"/ })).toBeTruthy()
-  expect(await ui.find({ type: 'Text', text: /claude attach "quorum ACME-101"/ })).toBeFalsy()
+  const link = await ui.find({ type: 'Link', text: /claude attach "quorum ACME-102"/ })
+  expect(link?.props?.href).toBe('quorum-session://quorum%20ACME-102')
+  expect(await ui.find({ type: 'Link', text: /claude attach "quorum ACME-101"/ })).toBeFalsy()
   await ui.unmount()
 })
 

@@ -179,7 +179,7 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
-    const { Box, Text, Button } = $.ui.resolve(e)
+    const { Box, Text, Button, Link } = $.ui.resolve(e)
     const snap = await read($, snapshot)
     const { key, events, at, epic } = snap
     const s = await read($, sections)
@@ -324,7 +324,9 @@ export const register: Register = on => {
                   </Button>
                   {waits && <Box paddingLeft={2}><Text color={C.waiting}>{cut(c.waiting ?? '', W * 2)}</Text></Box>}
                   {(waits || open === c.key) && c.session && (
-                    <Box paddingLeft={2}><Text color={C.dim}>claude attach "{c.session}"</Text></Box>
+                    <Box paddingLeft={2}>
+                      <Link href={`quorum-session://${encodeURIComponent(c.session)}`} label={`claude attach "${c.session}"`} />
+                    </Box>
                   )}
                   {open === c.key && c.title && <Box paddingLeft={2}><Text color={C.text}>{c.title}</Text></Box>}
                 </Box>

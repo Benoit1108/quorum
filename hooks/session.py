@@ -6,7 +6,8 @@
                               `archive.py close <KEY>` detaches it; a `waiting` or `blocked` event
                               notifies the user.
   SubagentStart / Stop        journal every quorum role of the attached ticket (scripts/journal.py).
-  Notification                Claude waits for you in an attached session: desktop notification;
+  Notification                Claude waits for you in an attached session: desktop notification
+                              titled by the kind of wait, with a button opening a background session;
                               for a ticket of an epic, a `waiting` event in its journal too.
   SessionStart                copy the pack's path-scoped rules into the repository (scripts/rules_sync.py).
 Silent outside a configured project; never blocks the session on its own failure.
@@ -110,8 +111,9 @@ def handle(payload: dict) -> None:
         pointer.parent.mkdir(parents=True, exist_ok=True)
         pointer.write_text(str(archive.dir(key)))
         if verb == "event" and len(rest) >= 5 and rest[3] in ("waiting", "blocked"):
-            title = "your turn" if rest[3] == "waiting" else "blocked"
-            notify.send(config.get("notify", {}), key, title, rest[4])
+            kind = "blocked" if rest[3] == "blocked" else notify.kind_of(rest[4], archive.dir(key) / "question.md")
+            notify.send(config.get("notify", {}), key, kind, rest[4], language=config.get("owner.language"),
+                        session=session, config_dir=payload.get("cwd"))
         return
 
     key = link.read_text().strip() if link.is_file() else ""
@@ -119,7 +121,11 @@ def handle(payload: dict) -> None:
         return
     if event == "Notification":
         message = payload.get("message") or ""
-        notify.send(config.get("notify", {}), key, "Claude is waiting", message)
+        question = archive.dir(key) / "question.md"
+        kind = notify.kind_of(message, question)
+        body = notify.question_line(question) if kind == "question" else message
+        notify.send(config.get("notify", {}), key, kind, body or message, language=config.get("owner.language"),
+                    session=session, config_dir=payload.get("cwd"))
         wait_in_journal(archive, key, message)
         return
     agent_type = payload.get("agent_type") or ""

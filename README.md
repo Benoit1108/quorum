@@ -107,7 +107,10 @@ holds a module guide, a mechanism guide and a rule.
 whole epic is refined (checkpoint 1 per ticket), then each ticket runs to its merge request in its own
 background session (`claude --bg`, named `quorum <KEY>`), the next one starting as soon as the
 previous one is delivered. Every question and checkpoint 2 of a ticket comes back to you in the epic's
-session; `claude agents` lists the ticket sessions and `claude attach "quorum <KEY>"` opens one. Two
+session; `claude agents` lists the ticket sessions and `claude attach "quorum <KEY>"` opens one. On
+Linux, `python3 scripts/open_session.py --install` once makes the panel's `claude attach` lines
+clickable links, and every notification about a ticket session has an *Open the session* button:
+both open it in a new terminal tab (`notify.open` to choose the terminal). Two
 prerequisites, checked by the doctor: the project was trusted once in an interactive session, and
 `"Bash(claude --bg:*)"` is in `permissions.allow` of `~/.claude/settings.json`.
 
