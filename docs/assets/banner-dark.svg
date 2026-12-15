@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-label="quorum: frame, refine, your go, build, review, your go, ship">
+<style>text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}.word{font-family:ui-sans-serif,-apple-system,'Segoe UI','Helvetica Neue',Arial,sans-serif;font-weight:700;font-size:76px;letter-spacing:-2px;fill:#cdd9e5}.tag{font-family:ui-sans-serif,-apple-system,'Segoe UI','Helvetica Neue',Arial,sans-serif;font-size:23px;fill:#768390}.lbl{font-size:15px;fill:#768390;text-anchor:middle}@keyframes line{0%,9.0%{stroke-dashoffset:932}66.0%,92%{stroke-dashoffset:0}97%,100%{stroke-dashoffset:932}}.progress{stroke-dasharray:932;animation:line 10s linear infinite}@keyframes tick{0%,67.0%{stroke-dashoffset:40;opacity:0}72.0%,92%{stroke-dashoffset:0;opacity:1}97%,100%{opacity:0}}.tick{stroke-dasharray:40;animation:tick 10s ease-out infinite}@keyframes dot{0%,100%{opacity:.35}50%{opacity:1}}.d0{animation:dot 2.4s ease-in-out 0.0s infinite}.d1{animation:dot 2.4s ease-in-out 0.4s infinite}.d2{animation:dot 2.4s ease-in-out 0.8s infinite}.d3{animation:dot 2.4s ease-in-out 1.2s infinite}.d4{animation:dot 2.4s ease-in-out 1.6s infinite}.d5{animation:dot 2.4s ease-in-out 2.0s infinite}@keyframes n0{0%,8.9%{opacity:.28}11.5%,92%{opacity:1}97%,100%{opacity:.28}}@keyframes r0{0%,9.0%{r:0;opacity:.0}9.5%{r:16;opacity:.55}16.0%,100%{r:30;opacity:0}}.n0{animation:n0 10s ease-out infinite}.r0{animation:r0 10s ease-out infinite}@keyframes n1{0%,18.4%{opacity:.28}21.0%,92%{opacity:1}97%,100%{opacity:.28}}@keyframes r1{0%,18.5%{r:0;opacity:.0}19.0%{r:16;opacity:.55}25.5%,100%{r:30;opacity:0}}.n1{animation:n1 10s ease-out infinite}.r1{animation:r1 10s ease-out infinite}@keyframes n2{0%,27.9%{opacity:.28}30.5%,92%{opacity:1}97%,100%{opacity:.28}}@keyframes r2{0%,28.0%{r:0;opacity:.0}28.5%{r:16;opacity:.55}35.0%,100%{r:30;opacity:0}}.n2{animation:n2 10s ease-out infinite}.r2{animation:r2 10s ease-out infinite}@keyframes n3{0%,37.4%{opacity:.28}40.0%,92%{opacity:1}97%,100%{opacity:.28}}@keyframes r3{0%,37.5%{r:0;opacity:.0}38.0%{r:16;opacity:.55}44.5%,100%{r:30;opacity:0}}.n3{animation:n3 10s ease-out infinite}.r3{animation:r3 10s ease-out infinite}@keyframes n4{0%,46.9%{opacity:.28}49.5%,92%{opacity:1}97%,100%{opacity:.28}}@keyframes r4{0%,47.0%{r:0;opacity:.0}47.5%{r:16;opacity:.55}54.0%,100%{r:30;opacity:0}}.n4{animation:n4 10s ease-out infinite}.r4{animation:r4 10s ease-out infinite}@keyframes n5{0%,56.4%{opacity:.28}59.0%,92%{opacity:1}97%,100%{opacity:.28}}@keyframes r5{0%,56.5%{r:0;opacity:.0}57.0%{r:16;opacity:.55}63.5%,100%{r:30;opacity:0}}.n5{animation:n5 10s ease-out infinite}.r5{animation:r5 10s ease-out infinite}@keyframes n6{0%,65.9%{opacity:.28}68.5%,92%{opacity:1}97%,100%{opacity:.28}}@keyframes r6{0%,66.0%{r:0;opacity:.0}66.5%{r:16;opacity:.55}73.0%,100%{r:30;opacity:0}}.n6{animation:n6 10s ease-out infinite}.r6{animation:r6 10s ease-out infinite}@media (prefers-reduced-motion:reduce){*{animation:none!important}.progress{stroke-dashoffset:0}.tick{stroke-dashoffset:0;opacity:1}.n0{opacity:1}.n1{opacity:1}.n2{opacity:1}.n3{opacity:1}.n4{opacity:1}.n5{opacity:1}.n6{opacity:1}}</style>
+<defs>
+<radialGradient id="glow" cx="0.14" cy="0.42" r="0.5"><stop offset="0" stop-color="#b083f0" stop-opacity="0.16"/><stop offset="1" stop-color="#b083f0" stop-opacity="0"/></radialGradient>
+<linearGradient id="flow" gradientUnits="userSpaceOnUse" x1="248" y1="0" x2="1180" y2="0"><stop offset="0" stop-color="#539bf5"/><stop offset=".35" stop-color="#b083f0"/><stop offset=".65" stop-color="#e275ad"/><stop offset="1" stop-color="#57ab5a"/></linearGradient>
+</defs>
+<rect width="1280" height="320" rx="18" fill="#22272e"/>
+<rect width="1280" height="320" rx="18" fill="url(#glow)"/>
+<circle cx="140" cy="132" r="54" fill="none" stroke="#444c56" stroke-width="2" stroke-dasharray="3 7"/>
+<circle class="d0" cx="140.0" cy="78.0" r="9" fill="#539bf5"/>
+<circle class="d1" cx="186.8" cy="105.0" r="9" fill="#b083f0"/>
+<circle class="d2" cx="186.8" cy="159.0" r="9" fill="#39c5cf"/>
+<circle class="d3" cx="140.0" cy="186.0" r="9" fill="#e275ad"/>
+<circle class="d4" cx="93.2" cy="159.0" r="9" fill="#daaa3f"/>
+<circle class="d5" cx="93.2" cy="105.0" r="9" fill="#57ab5a"/>
+<circle cx="140" cy="132" r="25" fill="#2d333b" stroke="#444c56" stroke-width="2"/>
+<path class="tick" d="M129 133 l8 8 l15 -17" fill="none" stroke="#57ab5a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<text class="word" x="242" y="150">quorum</text>
+<text class="tag" x="246" y="190">A Claude Code team that checks every claim before the next step.</text>
+<line x1="248" y1="250" x2="1180" y2="250" stroke="#444c56" stroke-width="3" stroke-linecap="round"/>
+<line class="progress" x1="248" y1="250" x2="1180" y2="250" stroke="url(#flow)" stroke-width="3" stroke-linecap="round"/>
+<circle class="r0" cx="248.0" cy="250" r="0" fill="none" stroke="#539bf5" stroke-width="2"/>
+<g class="n0">
+<circle cx="248.0" cy="250" r="9" fill="#539bf5"/>
+<text class="lbl" x="248.0" y="292" style="fill:#539bf5">frame</text>
+</g>
+<circle class="r1" cx="403.3" cy="250" r="0" fill="none" stroke="#b083f0" stroke-width="2"/>
+<g class="n1">
+<circle cx="403.3" cy="250" r="9" fill="#b083f0"/>
+<text class="lbl" x="403.3" y="292" style="fill:#b083f0">refine</text>
+</g>
+<circle class="r2" cx="558.7" cy="250" r="0" fill="none" stroke="#daaa3f" stroke-width="2"/>
+<g class="n2">
+<circle cx="558.7" cy="250" r="15" fill="#22272e" stroke="#daaa3f" stroke-width="3"/>
+<text x="558.7" y="255" font-size="14" text-anchor="middle">✋</text>
+<text class="lbl" x="558.7" y="292" style="fill:#daaa3f">you</text>
+</g>
+<circle class="r3" cx="714.0" cy="250" r="0" fill="none" stroke="#39c5cf" stroke-width="2"/>
+<g class="n3">
+<circle cx="714.0" cy="250" r="9" fill="#39c5cf"/>
+<text class="lbl" x="714.0" y="292" style="fill:#39c5cf">build</text>
+</g>
+<circle class="r4" cx="869.3" cy="250" r="0" fill="none" stroke="#e275ad" stroke-width="2"/>
+<g class="n4">
+<circle cx="869.3" cy="250" r="9" fill="#e275ad"/>
+<text class="lbl" x="869.3" y="292" style="fill:#e275ad">review</text>
+</g>
+<circle class="r5" cx="1024.7" cy="250" r="0" fill="none" stroke="#daaa3f" stroke-width="2"/>
+<g class="n5">
+<circle cx="1024.7" cy="250" r="15" fill="#22272e" stroke="#daaa3f" stroke-width="3"/>
+<text x="1024.7" y="255" font-size="14" text-anchor="middle">✋</text>
+<text class="lbl" x="1024.7" y="292" style="fill:#daaa3f">you</text>
+</g>
+<circle class="r6" cx="1180.0" cy="250" r="0" fill="none" stroke="#57ab5a" stroke-width="2"/>
+<g class="n6">
+<circle cx="1180.0" cy="250" r="15" fill="#22272e" stroke="#57ab5a" stroke-width="3"/>
+<path d="M1174.0 250 l4 4 l8 -9" fill="none" stroke="#57ab5a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text class="lbl" x="1180.0" y="292" style="fill:#57ab5a">ship</text>
+</g>
+</svg>

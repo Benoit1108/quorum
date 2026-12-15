@@ -4,3 +4,4 @@ __pycache__/
 node_modules/
 panel/.claude-plugin/types/
 .demo/raw/
+docs/assets/demo-raw.mp4
