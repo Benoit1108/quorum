@@ -41,7 +41,7 @@ test('the pane shows the ticket, the wait and the roles', async ($, on) => {
     return { value: { value: undefined, version: 0 } }
   })
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  expect((await ui.find({ type: 'Text', text: /^ACME-1 / }))?.text).toContain('3/6')
+  expect((await ui.find({ type: 'Text', text: /^ACME-1 / }))?.text).toContain('3/5')
   expect(await ui.find({ type: 'Text', text: /YOUR TURN/ })).toBeTruthy()
   expect(await ui.find({ type: 'Button', text: /backend.*6 min/ })).toBeTruthy()
   await ui.unmount()
@@ -235,5 +235,15 @@ test('other tool rows are left alone', async ($, on) => {
   on('state.get', () => ({ value: { value: undefined, version: 0 } }))
   const ui = await $.ui.mount(TOOL('Bash', { command: 'ls -la' }))
   expect(await ui.find({ type: 'Text', text: /lead re-runs/ })).toBeFalsy()
+  await ui.unmount()
+})
+
+test('a group holding the lead\'s archive calls unfolds into rows', async ($, on) => {
+  on('state.get', () => ({ value: { value: undefined, version: 0 } }))
+  let seen: boolean | undefined
+  on('ui.render', { component: 'ToolGroup' }, (t, e: any) => { seen = e.props.isExpanded; const { Text } = t.ui.resolve(e); return <Text>group</Text> })
+  const ui = await $.ui.mount({ plugin: 'quorum-panel', component: 'ToolGroup', requestId: 'g1', surface: 'terminal',
+    props: { calls: [{ tool: 'Bash', input: { command: 'python3 archive.py check ACME-1 "unit" "7/7" --ok' }, isRunning: false }], isActive: false, isExpanded: false } } as any)
+  expect(seen).toBe(true)
   await ui.unmount()
 })

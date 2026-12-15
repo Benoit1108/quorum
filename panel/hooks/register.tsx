@@ -269,7 +269,7 @@ export const register: Register = on => {
         </Box>
       )
     }
-    if (p.tool !== 'Bash' || p.isErrored || p.isExpanded) return next(e)
+    if (p.tool !== 'Bash' || p.isErrored) return next(e)
     const call = archiveCall(String(p.input?.command ?? ''))
     if (!call) return next(e)
     const { Box, Text } = $.ui.resolve(e)
@@ -316,6 +316,12 @@ export const register: Register = on => {
       return <Text><Text color={C.done} bold>{'◆ '}{call.key}</Text><Text color={C.done}>{'  closed'}</Text></Text>
     }
     return next(e)
+  })
+
+  // A group of shell calls holding the lead's archive calls draws each call, so the rows above show.
+  on('ui.render', { component: 'ToolGroup' }, async ($, e, next) => {
+    const mine = e.props.calls.some(c => c.tool === 'Bash' && archiveCall(String((c.input as any)?.command ?? '')))
+    return mine && !e.props.isExpanded ? next({ ...e, props: { ...e.props, isExpanded: true } }) : next(e)
   })
 
   // Above the prompt while the lead waits for you: what it waits for.
@@ -519,9 +525,11 @@ export const register: Register = on => {
     const status = v.closed ? 'done' : v.waiting ? (v.waiting.state === 'blocked' ? 'blocked' : 'waiting') : 'running'
     const color = C[status]
     const phaseName = v.closed ? 'Shipped' : v.phase >= 0 ? PHASES[v.phase]?.[1] ?? '' : 'Starting'
-    const rank = v.phase >= 0 && !v.closed ? `  ${v.phase + 1}/${PHASES.length}` : ''
+    // Rework is a sixth phase only once a ticket is in it: a first run reads 1/5 to 5/5.
+    const steps = v.phase === PHASES.length - 1 ? PHASES.length : PHASES.length - 1
+    const rank = v.phase >= 0 && !v.closed ? `  ${v.phase + 1}/${steps}` : ''
     const elapsed = v.start ? span(nowS - v.start) : ''
-    const filled = v.closed ? W : v.phase < 0 ? 0 : Math.round((W * (v.phase + 0.5)) / PHASES.length)
+    const filled = v.closed ? W : v.phase < 0 ? 0 : Math.min(W, Math.round((W * (v.phase + 0.5)) / steps))
 
     return (
       <Box flexDirection="column" gap={1} {...frame}>
