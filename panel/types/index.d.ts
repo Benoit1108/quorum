@@ -14,6 +14,8 @@ export type Event = {
   /** A role's full report and the brief the lead gave it, relative to the subject directory. */
   report?: string
   brief?: string
+  /** A role's verdict line (approved, changes-requested, red…), `missing` when it wrote none. */
+  verdict?: string
 }
 
 /** One ticket of an epic as the pane shows it: its entry in the epic, its own subject and journal. */
@@ -49,6 +51,8 @@ declare module 'claude-code' {
       autoOpened: Shaped<string | null>
       /** The one check or journal entry shown in full; the others keep two lines. */
       entry: Shaped<string | null>
+      /** Colour per role, from the pack (`panel.colors`) over the defaults: a theme key, a name or #hex. */
+      colors: Shaped<Record<string, string>>
     }
   }
 }

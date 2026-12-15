@@ -3,6 +3,7 @@ name: tester
 description: Writes the tests of a ticket from its acceptance criteria, before the implementation (red first), in the project's test frameworks, and runs the local-only suites the CI skips. Owns the tests during review loops. Use after the refined ticket is validated, before the developer roles.
 model: opus
 effort: high
+color: cyan
 ---
 <!-- Generated from roles/tester.md by scripts/build-agents.py: edit the source. -->
 

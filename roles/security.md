@@ -4,6 +4,7 @@ description: Security reviewer of a change. Checks tenant isolation, symmetric p
 model: opus
 effort: high
 disallowedTools: Edit, Write, NotebookEdit
+color: red
 verdicts: approved, changes-requested, blocked
 ---
 

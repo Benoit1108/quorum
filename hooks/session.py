@@ -81,6 +81,13 @@ def handle(payload: dict) -> None:
         if config.get("knowledge.rules"):
             _, sources, target = rules_sync.resolve(Path(payload.get("cwd") or "."))
             rules_sync.apply(sources, target)
+        session = payload.get("session_id") or ""
+        if session:
+            # The panel reads its settings beside the session's pointer: it cannot read the YAML itself.
+            pointer = journal.pointer_file(session, Path(config.get("panel.pointers", str(journal.POINTERS))).expanduser())
+            pointer.parent.mkdir(parents=True, exist_ok=True)
+            pointer.with_name(pointer.name + ".panel.json").write_text(
+                json.dumps({"colors": config.get("panel.colors", {}) or {}}))
         return
     session = payload.get("session_id") or ""
     if not session:

@@ -474,6 +474,13 @@
         "pointers": {
           "type": "string",
           "description": "Where session pointers for the panel are written (default ~/.local/share/quorum/sessions); tests only."
+        },
+        "colors": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Colour of each role in the panel and the chat (analyst, tester, backend, frontend, ux, a11y, security, reviewer, shipper, lead, you): a colour name, #hex, or a Claude Code theme key. Unset roles keep quorum's defaults."
         }
       }
     },

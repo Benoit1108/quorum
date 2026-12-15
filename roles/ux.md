@@ -4,6 +4,7 @@ description: UX and UI reviewer of a screen. Checks consistency with the design 
 model: sonnet
 effort: medium
 disallowedTools: Edit, Write, NotebookEdit
+color: yellow
 verdicts: approved, changes-requested, blocked
 ---
 

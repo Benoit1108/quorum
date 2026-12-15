@@ -22,6 +22,7 @@ const sections = atom({ plugin: 'quorum-panel', key: 'sections' } as const,
 const unfolded = atom({ plugin: 'quorum-panel', key: 'unfolded' } as const, null, { shape: 'unfolded-1' })
 const entry = atom({ plugin: 'quorum-panel', key: 'entry' } as const, null, { shape: 'entry-1' })
 const autoOpened = atom({ plugin: 'quorum-panel', key: 'autoOpened' } as const, null, { shape: 'auto-1' })
+const colors = atom({ plugin: 'quorum-panel', key: 'colors' } as const, {} as Record<string, string>, { shape: 'colors-1' })
 
 const C = { text: 'text', dim: 'subtle', faint: 'inactive', running: 'suggestion', done: 'success', waiting: 'warning', blocked: 'error', lead: 'claude' } as const
 
@@ -120,6 +121,67 @@ const clock = (e: Event) => e.ts.slice(11, 16)
 const cut = (s: string, n: number) => (n <= 0 ? '' : s.length > n ? s.slice(0, Math.max(0, n - 1)) + '…' : s)
 const gap = (n: number, ...parts: string[]) => ' '.repeat(Math.max(1, n - parts.reduce((s, p) => s + p.length, 0)))
 
+
+/** Each role's colour by default: mid tones that read on dark and light themes. The pack overrides them (`panel.colors`). */
+export const ROLE_COLORS: Record<string, string> = {
+  analyst: '#b083f0', tester: '#39c5cf', backend: '#539bf5', frontend: '#e275ad', ux: '#daaa3f',
+  a11y: '#6cb6ff', security: '#f47067', reviewer: '#e0823d', shipper: '#57ab5a', lead: 'claude', you: 'warning',
+}
+export const colorOf = (role: string, custom: Record<string, string> = {}) => custom[role] ?? ROLE_COLORS[role] ?? C.text
+
+/** A role's verdict line as a mark, a word and a tone. */
+export function verdict(v: string | undefined): [string, string, string] | null {
+  switch (v) {
+    case 'approved': return ['✓', 'approved', C.done]
+    case 'ready': return ['✓', 'ready', C.done]
+    case 'done': return ['✓', 'done', C.done]
+    case 'red': return ['✓', 'red first, as expected', C.done]
+    case 'changes-requested': return ['✗', 'changes requested', C.blocked]
+    case 'open-questions': return ['?', 'open questions', C.waiting]
+    case 'partial': return ['!', 'partial', C.waiting]
+    case 'blocked': return ['✗', 'blocked', C.blocked]
+    case 'missing': return ['·', 'no verdict line', C.faint]
+    default: return null
+  }
+}
+
+/** Shell words of one command line: quotes and backslashes as sh reads them, no expansion. */
+export function words(line: string): string[] {
+  const out: string[] = []
+  let cur = '', any = false, q: string | null = null
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i]!
+    if (q) {
+      if (ch === q) q = null
+      else if (ch === '\\' && q === '"' && i + 1 < line.length && '"\\$`'.includes(line[i + 1]!)) cur += line[++i]
+      else cur += ch
+    } else if (ch === "'" || ch === '"') { q = ch; any = true }
+    else if (ch === '\\' && i + 1 < line.length) { cur += line[++i]; any = true }
+    else if (/\s/.test(ch)) { if (cur || any) out.push(cur); cur = ''; any = false }
+    else if (ch === ';' || ch === '&' || ch === '|') { if (cur || any) out.push(cur); cur = ''; any = false; out.push(ch) }
+    else cur += ch
+  }
+  if (cur || any) out.push(cur)
+  return out
+}
+
+export type ArchiveCall = { verb: string; key: string; args: string[] }
+
+/** The lead's `archive.py <verb> <KEY> …` call, when the command is that alone; null otherwise. */
+export function archiveCall(command: string): ArchiveCall | null {
+  if (!command.includes('archive.py')) return null
+  const w = words(command.trim())
+  if (w.some(x => x === ';' || x === '&' || x === '|')) return null
+  const i = w.findIndex(x => /(^|\/)archive\.py$/.test(x))
+  if (i < 0) return null
+  let rest = w.slice(i + 1)
+  if (rest[0] === '--archive') rest = rest.slice(2)
+  const [verb, key, ...args] = rest
+  return verb && key ? { verb, key, args } : null
+}
+
+const PHASE_NAME: Record<string, string> = { frame: 'Frame', refine: 'Refine', dev: 'Build', review: 'Review', ship: 'Ship', rework: 'Rework', run: 'Epic', close: 'Close' }
+
 async function readJson($: EngineInterface, path: string): Promise<any> {
   try { return JSON.parse(await $.fs.read(path)) } catch { return null }
 }
@@ -148,6 +210,9 @@ async function refresh($: EngineInterface) {
     try { events = parse(await $.fs.read(`${dir}/journal.jsonl`)) } catch { events = [] }
   }
   const key = dir ? dir.split('/').at(-1) ?? null : null
+  const settings = await readJson($, `${home}/.local/share/quorum/sessions/${sid}.panel.json`)
+  const custom = settings?.colors && typeof settings.colors === 'object' ? settings.colors as Record<string, string> : {}
+  if (JSON.stringify(await read($, colors)) !== JSON.stringify(custom)) await update($, colors, () => custom)
   const epic = dir ? await readEpic($, dir) : null
   const before = await read($, snapshot)
   const same = before.dir === dir && before.events.length === events.length && before.events.at(-1)?.ts === events.at(-1)?.ts
@@ -178,6 +243,99 @@ export const register: Register = on => {
     return { text: key ? `Pane of ${key} open.` : 'Pane open. No ticket is attached to this session yet.' }
   })
 
+  // The chat: a role's call carries its colour and, once done, its verdict from the journal.
+  on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
+    const p = e.props as { tool: string; input: any; isRunning: boolean; isErrored: boolean; isExpanded?: boolean; output?: any }
+    if (p.tool === 'Agent' || p.tool === 'Task') {
+      const type: string = p.input?.subagent_type ?? ''
+      if (!type.startsWith('quorum:')) return next(e)
+      const role = type.slice('quorum:'.length)
+      const { Box, Text } = $.ui.resolve(e)
+      const custom = await read($, colors)
+      const { events } = await read($, snapshot)
+      const id: string | undefined = p.output?.agentId
+      const done = id ? events.find(x => x.agent_id === id && x.state === 'done') : undefined
+      const badge = p.isRunning ? null : verdict(done?.verdict)
+      const row = await next(e)
+      return (
+        <Box flexDirection="column">
+          {row}
+          <Text>
+            <Text color={colorOf(role, custom)} bold>{'  ▍'}{role}</Text>
+            {p.isRunning && <Text color={C.dim}>{'  working…'}</Text>}
+            {badge && <Text color={badge[2]} bold>{'  '}{badge[0]} {badge[1]}</Text>}
+            {done?.note && !p.isRunning && <Text color={C.dim}>{'  '}{cut(done.note, 70)}</Text>}
+          </Text>
+        </Box>
+      )
+    }
+    if (p.tool !== 'Bash' || p.isErrored || p.isExpanded) return next(e)
+    const call = archiveCall(String(p.input?.command ?? ''))
+    if (!call) return next(e)
+    const { Box, Text } = $.ui.resolve(e)
+    const custom = await read($, colors)
+    const W = Math.max(40, ((e.props as any).bodyColumns ?? 100) - 6)
+    if (call.verb === 'check') {
+      const [label = '', value = ''] = call.args
+      const ok = !call.args.includes('--ko')
+      return (
+        <Text>
+          <Text color={ok ? C.done : C.blocked} bold>{'↺ '}</Text>
+          <Text color={C.dim}>lead re-runs · </Text>
+          <Text color={C.text} bold>{label}</Text>
+          <Text color={ok ? C.done : C.blocked}>{'  '}{cut(value, W - label.length - 20)} {ok ? '✓' : '✗'}</Text>
+        </Text>
+      )
+    }
+    if (call.verb === 'event') {
+      const [phase = '', who = '', state = '', note = ''] = call.args
+      const name = PHASE_NAME[phase] ?? phase
+      if (state === 'waiting' || state === 'blocked') {
+        const wait = state === 'waiting'
+        return (
+          <Box flexDirection="column" borderStyle="round" borderColor={wait ? C.waiting : C.blocked} paddingX={1}>
+            <Text color={wait ? C.waiting : C.blocked} bold>{wait ? '✋ YOUR TURN' : '✗ BLOCKED'}<Text color={C.dim}>{'  · '}{name}</Text></Text>
+            {wrap(note, W - 4).map(line => <Text color={C.text}>{line}</Text>)}
+          </Box>
+        )
+      }
+      if (who === 'you') {
+        return <Text><Text color={colorOf('you', custom)} bold>{'✓ you  '}</Text><Text color={C.text}>{cut(note, W - 8)}</Text></Text>
+      }
+      if (state === 'start') {
+        return <Text><Text color={colorOf('lead', custom)} bold>{'▸ '}{name}</Text><Text color={C.dim}>{'  '}{cut(note, W - name.length - 4)}</Text></Text>
+      }
+      return <Text><Text color={C.done} bold>{'✓ '}{name}</Text><Text color={C.dim}>{'  '}{cut(note, W - name.length - 4)}</Text></Text>
+    }
+    if (call.verb === 'new') {
+      const t = call.args.indexOf('--title')
+      const title = t >= 0 ? call.args[t + 1] ?? '' : ''
+      return <Text><Text color={colorOf('lead', custom)} bold>{'◆ quorum  '}</Text><Text color={C.text} bold>{call.key}</Text><Text color={C.dim}>{title ? `  ${cut(title, W - call.key.length - 14)}` : ''}</Text></Text>
+    }
+    if (call.verb === 'close') {
+      return <Text><Text color={C.done} bold>{'◆ '}{call.key}</Text><Text color={C.done}>{'  closed'}</Text></Text>
+    }
+    return next(e)
+  })
+
+  // Above the prompt while the lead waits for you: what it waits for.
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    if (e.props.hasSurvey || e.props.isWorking) return next(e)
+    const { key, events } = await read($, snapshot)
+    const v = key ? analyse(events) : null
+    if (!v?.waiting || v.closed) return next(e)
+    const { Text } = $.ui.resolve(e)
+    const wait = v.waiting.state === 'waiting'
+    const room = Math.max(20, e.props.bodyColumns - key!.length - 18)
+    return (
+      <Text>
+        <Text color={wait ? C.waiting : C.blocked} bold>{wait ? '✋ YOUR TURN ' : '✗ BLOCKED '}</Text>
+        <Text color={C.dim}>{key} · </Text>
+        <Text color={C.text}>{cut(v.waiting.note, room)}</Text>
+      </Text>
+    )
+  })
+
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Text, Button, Link } = $.ui.resolve(e)
     const snap = await read($, snapshot)
@@ -187,6 +345,7 @@ export const register: Register = on => {
     const shown = await read($, entry)
     const viewing = e.props.view?.agentId
     const held = new Map((await $.agent.list().catch(() => [])).map(a => [a.id, a.description] as const))
+    const custom = await read($, colors)
     const width = e.props.bodyColumns ?? COLUMNS
     const frame = { width, paddingLeft: 2, paddingRight: 2, paddingTop: 1 } as const
     const W = Math.max(30, width - 4)
@@ -259,7 +418,7 @@ export const register: Register = on => {
                 <Box flexDirection="column">
                   <Button key={`role-${r.id}`} plain onPress={() => { void press() }}>
                     <Text color={r.running ? C.running : C.done}>{r.running ? '● ' : '✓ '}</Text>
-                    <Text color={r.running ? C.running : C.text} bold={r.running || r.id === viewing}>{name.padEnd(nameWidth)} </Text>
+                    <Text color={colorOf(r.name, custom)} bold={r.running || r.id === viewing}>{name.padEnd(nameWidth)} </Text>
                     <Text color={r.running ? C.running : C.dim}>{cut(summary, room).padEnd(Math.max(0, room))} </Text>
                     <Text color={C.dim}>{right}</Text>
                   </Button>

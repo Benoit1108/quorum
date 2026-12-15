@@ -44,6 +44,10 @@ python3 "$Q/archive.py" check <KEY> "<label>" "<value>" --ok|--ko
   question to the user (`waiting`: desktop notification), every check you re-run (`check`), every
   blocker (`blocked`), **including a role that refuses**, and the user's answer (`you`, `done`).
 - A note is one sentence, never empty, never client data.
+- The panel draws these calls in the chat (a phase line, `↺ lead re-runs · <label> <value>`, a
+  YOUR TURN box for a wait): keep the label and the value short and specific, and start a
+  checkpoint's wait with its name, `Checkpoint 1: your go on C1-C4`, `Checkpoint 2: commits, push
+  and merge request`.
 - A `check` label names what was re-run in a few words (`unit orders`, `phpstan full`); the value
   carries the result. The panel shows two lines per entry and the whole note on a click.
 - Ticket delivered or abandoned: `archive.py close <KEY>`, after adding the line of
@@ -139,7 +143,8 @@ user, and work around it (yourself or with another role) only with their agreeme
 2. The user refines the ticket with whoever owns it (or with you: then ask the agenda as questions,
    see above). Wait until they say it is done.
 3. `analyst` in mode `after-refinement`. If a point remains open, development does not start.
-4. **Checkpoint 1**: show the testable criteria (with their ids and kinds), the split, the
+4. **Checkpoint 1** (`event … refine lead waiting "Checkpoint 1: …"` first): show the testable
+   criteria (with their ids and kinds), the split, the
    specialists planned, and the **criteria comment** for the ticket: the numbered list, as the
    `tracker` skill drafts it. The go writes the list to `<ticket dir>/criteria.md` and starts
    development; with `workflow.criteriaComment: checkpoint1` (the default) it also publishes that
@@ -193,7 +198,8 @@ decides.
    analyst: final checks, executable commit plan, merge request draft, tracker status. Compare each
    commit message and the description with the criteria: a statement copied from the ticket and false
    on the diff, or a forgotten case, goes back to the shipper.
-2. **Checkpoint 2**: show the diff summary, the commit plan, the merge request draft, the small
+2. **Checkpoint 2** (`event … ship lead waiting "Checkpoint 2: …"` first): show the diff summary,
+   the commit plan, the merge request draft, the small
    fixes made on the way and the lines added to the follow-up register; with
    `workflow.criteriaComment: ship`, the criteria comment too, updated with what changed since
    checkpoint 1. The user may approve everything, or the commits only.

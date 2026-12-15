@@ -4,6 +4,7 @@ description: Ticket analyst. Reads the ticket, its history, the code, the branch
 model: opus
 effort: xhigh
 disallowedTools: Edit, Write, NotebookEdit
+color: purple
 ---
 <!-- Generated from roles/analyst.md by scripts/build-agents.py: edit the source. -->
 

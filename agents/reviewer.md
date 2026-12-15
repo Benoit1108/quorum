@@ -4,6 +4,7 @@ description: Code reviewer without the developer's context. Reviews a branch's d
 model: opus
 effort: xhigh
 disallowedTools: Edit, Write, NotebookEdit
+color: orange
 ---
 <!-- Generated from roles/reviewer.md by scripts/build-agents.py: edit the source. -->
 

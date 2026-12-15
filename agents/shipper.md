@@ -3,6 +3,7 @@ name: shipper
 description: Prepares the delivery of a reviewed ticket - final checks, an executable plan of atomic commits (files or hunks, messages in the project's format), the merge request draft (title, real target of the branch chain, description, reviewers) and the tracker status to propose. Never commits and writes nothing in the repository; the lead runs the plan after the user's go. Use after the reviewer.
 model: sonnet
 effort: medium
+color: green
 ---
 <!-- Generated from roles/shipper.md by scripts/build-agents.py: edit the source. -->
 

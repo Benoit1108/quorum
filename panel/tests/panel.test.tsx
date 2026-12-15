@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { analyse, card, child, clamp, parse, wrap } from '../hooks/register'
+import { analyse, archiveCall, card, child, clamp, colorOf, parse, verdict, words, wrap } from '../hooks/register'
 
 const PANE = {
   plugin: 'quorum-panel',
@@ -176,4 +176,64 @@ test('a pending ticket shows no wait left from before the epic was planned', () 
   const old = [{ ts: '2026-12-02T15:24:10+01:00', key: 'ACME-5', phase: 'refine', who: 'lead', state: 'blocked', note: 'tracker refused the comment' }]
   expect(child({ key: 'ACME-5', order: 5, status: 'pending' }, null, old).waiting).toBe(null)
   expect(child({ key: 'ACME-5', order: 5, status: 'running' }, null, old).waiting).toBe('tracker refused the comment')
+})
+
+const TOOL = (tool: string, input: unknown, extra: Record<string, unknown> = {}) => ({
+  plugin: 'quorum-panel', component: 'ToolUse', requestId: 't1', surface: 'terminal',
+  props: { tool_use_id: 't1', tool, input, isRunning: false, isErrored: false, isInterrupted: false, ...extra },
+}) as const
+
+test('the lead\'s archive calls are read as sh reads them', () => {
+  expect(words(`python3 "$Q/archive.py" check ACME-1 "unit tests" "7/7, 0 \\"skipped\\"" --ok`))
+    .toEqual(['python3', '$Q/archive.py', 'check', 'ACME-1', 'unit tests', '7/7, 0 "skipped"', '--ok'])
+  expect(archiveCall(`python3 "$Q/archive.py" event ACME-1 dev lead waiting 'checkpoint 1: your go'`))
+    .toEqual({ verb: 'event', key: 'ACME-1', args: ['dev', 'lead', 'waiting', 'checkpoint 1: your go'] })
+  expect(archiveCall('python3 archive.py --archive /tmp/a close ACME-1')).toEqual({ verb: 'close', key: 'ACME-1', args: [] })
+  expect(archiveCall('python3 archive.py show ACME-1 && rm -rf x')).toBe(null)
+  expect(archiveCall('ls -la')).toBe(null)
+})
+
+test('verdicts and colours', () => {
+  expect(verdict('changes-requested')?.[1]).toBe('changes requested')
+  expect(verdict('red')?.[0]).toBe('✓')
+  expect(verdict(undefined)).toBe(null)
+  expect(colorOf('tester')).toBe('#39c5cf')
+  expect(colorOf('tester', { tester: 'magenta' })).toBe('magenta')
+  expect(colorOf('stranger')).toBe('text')
+})
+
+test('a check the lead re-runs reads as such in the chat', async ($, on) => {
+  on('state.get', () => ({ value: { value: undefined, version: 0 } }))
+  const ui = await $.ui.mount(TOOL('Bash', { command: 'python3 "$Q/archive.py" check ACME-1 "unit + api" "7/7" --ok' }))
+  expect(await ui.find({ type: 'Text', text: /lead re-runs/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /7\/7 ✓/ })).toBeTruthy()
+  await ui.unmount()
+})
+
+test('a wait is a box that says it is your turn', async ($, on) => {
+  on('state.get', () => ({ value: { value: undefined, version: 0 } }))
+  const ui = await $.ui.mount(TOOL('Bash', { command: 'python3 archive.py event ACME-1 refine lead waiting "Checkpoint 1: your go on C1-C4"' }))
+  expect(await ui.find({ type: 'Text', text: /YOUR TURN/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /your go on C1-C4/ })).toBeTruthy()
+  await ui.unmount()
+})
+
+test('a role\'s call shows its name and, once done, its verdict from the journal', async ($, on) => {
+  const events = [...JOURNAL, { ts: '2026-11-17T10:30:00+01:00', key: 'ACME-1', phase: 'review', who: 'reviewer', state: 'done',
+    note: 'C3 untested on a shared token', agent_id: 'r1', auto: true, verdict: 'changes-requested' }]
+  on('state.get', (_, e: any) => {
+    if (e.key === 'snapshot') return { value: { value: { shape: 'snapshot-2', value: { dir: '/a/subjects/ACME-1', key: 'ACME-1', events, at: 0, epic: null } }, version: 1 } }
+    return { value: { value: undefined, version: 0 } }
+  })
+  const ui = await $.ui.mount(TOOL('Agent', { subagent_type: 'quorum:reviewer', description: 'review', prompt: '…' }, { output: { agentId: 'r1', content: [] } }))
+  expect(await ui.find({ type: 'Text', text: /reviewer/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /changes requested/ })).toBeTruthy()
+  await ui.unmount()
+})
+
+test('other tool rows are left alone', async ($, on) => {
+  on('state.get', () => ({ value: { value: undefined, version: 0 } }))
+  const ui = await $.ui.mount(TOOL('Bash', { command: 'ls -la' }))
+  expect(await ui.find({ type: 'Text', text: /lead re-runs/ })).toBeFalsy()
+  await ui.unmount()
 })
