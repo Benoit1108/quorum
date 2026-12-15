@@ -87,7 +87,7 @@ def handle(payload: dict) -> None:
             pointer = journal.pointer_file(session, Path(config.get("panel.pointers", str(journal.POINTERS))).expanduser())
             pointer.parent.mkdir(parents=True, exist_ok=True)
             pointer.with_name(pointer.name + ".panel.json").write_text(
-                json.dumps({"colors": config.get("panel.colors", {}) or {}}))
+                json.dumps({"colors": config.get("panel.colors", {}) or {}, "spinner": config.get("panel.spinner", True) is not False}))
         return
     session = payload.get("session_id") or ""
     if not session:

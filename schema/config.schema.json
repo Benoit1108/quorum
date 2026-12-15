@@ -481,6 +481,10 @@
             "type": "string"
           },
           "description": "Colour of each role in the panel and the chat (analyst, tester, backend, frontend, ux, a11y, security, reviewer, shipper, lead, you): a colour name, #hex, or a Claude Code theme key. Unset roles keep quorum's defaults."
+        },
+        "spinner": {
+          "type": "boolean",
+          "description": "Whether a running role turns like Claude Code's spinner in the panel (default true); false shows a still dot, for less motion."
         }
       }
     },

@@ -31,6 +31,19 @@ class ArchiveTest(unittest.TestCase):
         current = json.loads((self.root / "current.json").read_text())
         self.assertEqual((current["key"], current["state"]), ("ACME-1", "waiting"))
 
+    def test_a_checkpoint_keeps_what_it_asks_to_approve(self):
+        self.archive.new("ACME-1", None, None, None, False)
+        event = self.archive.event("ACME-1", "refine", "lead", "waiting", "Checkpoint 1: your go on C1-C2", items=["C1 export", "C2 order"])
+        self.assertEqual(event["items"], ["C1 export", "C2 order"])
+        self.assertNotIn("items", self.archive.event("ACME-1", "refine", "you", "done", "go", items=None))
+
+    def test_an_abandoned_ticket_closes_with_its_reason(self):
+        self.archive.new("ACME-1", None, None, None, False)
+        self.archive.close("ACME-1", abandoned="duplicate of ACME-2")
+        last = (self.archive.dir("ACME-1") / "journal.jsonl").read_text().splitlines()[-1]
+        self.assertEqual(json.loads(last)["note"], "ticket abandoned: duplicate of ACME-2")
+        self.assertEqual(self.archive.load("ACME-1")["status"], "done")
+
     def test_event_without_note_is_refused_unless_automatic(self):
         self.archive.new("ACME-1", None, None, None, False)
         with self.assertRaises(SystemExit):

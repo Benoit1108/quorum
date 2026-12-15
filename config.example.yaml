@@ -86,4 +86,5 @@ workflow:
 
 panel:                          # optional
   colors:                       # each role's colour in the panel and the chat: a name, #hex or a theme key
-    reviewer: "#e0823d"
+    reviewer: "#c04fc4"
+  spinner: true                 # false: a still dot for a running role instead of the spinner

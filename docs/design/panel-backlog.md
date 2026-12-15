@@ -2,6 +2,18 @@
 
 > From a UX review of the chat rows and the pane against the README demo, 2026-12-15, on 72b087f.
 > Checked since: journal times are local (`archive.py` writes `astimezone()`), not an issue.
+>
+> **Done 2026-12-15**, every point below, with these choices:
+> - 3: section headers stay `subtle` bold; `inactive` only draws the bars' track.
+> - 5: a role is lost when the ticket closed, or Claude Code ended it or no longer holds it after 2 minutes
+>   (`LOST_S`); unknown when the agent list cannot be read.
+> - 6: roles on violet, cyan, blue, pink, magenta, indigo, teal, brown and slate, none on green, amber, red
+>   or the lead's orange.
+> - 19: `panel.spinner: false` gives a still dot; glyph width is left to the font.
+> - Checkpoint content: `archive.py event … --item "<line>"`, repeatable, stored as `items`; the lead lists
+>   the criteria at checkpoint 1 and the commits at checkpoint 2.
+> - Ticket failure: `archive.py close <KEY> --abandoned "<why>"`; a blocked ticket was already `● blocked`.
+> - Tokens next to `Shipped`: not journaled per ticket in the pane; the total duration is shown.
 
 ## Improve
 

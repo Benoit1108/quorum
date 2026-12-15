@@ -16,6 +16,8 @@ export type Event = {
   brief?: string
   /** A role's verdict line (approved, changes-requested, red…), `missing` when it wrote none. */
   verdict?: string
+  /** What a checkpoint asks to approve, one line each (`archive.py event … --item`). */
+  items?: string[]
 }
 
 /** One ticket of an epic as the pane shows it: its entry in the epic, its own subject and journal. */
@@ -55,6 +57,8 @@ declare module 'claude-code' {
       colors: Shaped<Record<string, string>>
       /** The running role's spinner frame, moved on only while a role runs. */
       frame: Shaped<number>
+      /** False when the pack asks for no motion (`panel.spinner: false`): a still ● for a running role. */
+      motion: Shaped<boolean>
     }
   }
 }

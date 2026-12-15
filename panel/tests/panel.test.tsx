@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { SPIN, analyse, archiveCall, card, child, clamp, colorOf, parse, verdict, words, wrap } from '../hooks/register'
+import { SPIN, analyse, archiveCall, card, child, clamp, colorOf, items, journalLabel, lost, parse, shortKey, verdict, withoutKey, words, wrap } from '../hooks/register'
 
 const PANE = {
   plugin: 'quorum-panel',
@@ -41,7 +41,7 @@ test('the pane shows the ticket, the wait and the roles', async ($, on) => {
     return { value: { value: undefined, version: 0 } }
   })
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  expect((await ui.find({ type: 'Text', text: /^◆ quorum · ACME-1 / }))?.text).toMatch(/● waiting$/)
+  expect((await ui.find({ type: 'Text', text: /^◆ quorum · ACME-1 / }))?.text).toMatch(/● your turn$/)
   expect(await ui.find({ type: 'Text', text: /^Export a reading list$/ })).toBeTruthy()
   expect((await ui.find({ type: 'Text', text: /^━.*Build 3\/5/ }))?.text).toContain('Build 3/5 · 21 min')
   expect(await ui.find({ type: 'Text', text: /YOUR TURN/ })).toBeTruthy()
@@ -123,8 +123,8 @@ test('a role Claude Code still holds opens in the main view', async ($, on) => {
   await ui.unmount()
 })
 
-const LONG = { ts: '2026-11-17T10:20:30+01:00', key: 'ACME-1', phase: 'dev', who: 'lead', state: 'check',
-  note: 'Security fixes re-run: integration orders 412 OK, unit orders 655 OK, static analysis 0 errors', ok: true }
+const LONG = { ts: '2026-11-17T10:20:30+01:00', key: 'ACME-1', phase: 'dev', who: 'lead', state: 'start',
+  note: 'Security fixes re-run: .env BASE_URL=https://api.invalid ; integration 787 OK, unit 980 OK, PHPStan 0' }
 
 test('a journal entry shows two lines while folded', async ($, on) => {
   JOURNAL.push(LONG)
@@ -199,7 +199,7 @@ test('verdicts and colours', () => {
   expect(verdict('changes-requested')?.[1]).toBe('changes requested')
   expect(verdict('red')?.[0]).toBe('✓')
   expect(verdict(undefined)).toBe(null)
-  expect(colorOf('tester')).toBe('#39c5cf')
+  expect(colorOf('tester')).toBe('#1b9fad')
   expect(colorOf('tester', { tester: 'magenta' })).toBe('magenta')
   expect(colorOf('stranger')).toBe('text')
 })
@@ -285,5 +285,70 @@ test('a running role turns like Claude Code\'s spinner in the pane', async ($, o
   })
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   expect((await ui.find({ type: 'Button', text: /backend/ }))?.text.startsWith(`${SPIN[4]} `)).toBe(true)
+  await ui.unmount()
+})
+
+test('the journal keeps phases, your answers and the end, in words', () => {
+  const v = analyse(JOURNAL)
+  // Role starts and ends, checks and the wait on screen are shown elsewhere.
+  expect(v.recent.map(journalLabel)).toEqual(['Frame started', 'Build started'])
+  expect(journalLabel({ ts: '', key: 'ACME-1', phase: 'refine', who: 'you', state: 'done', note: 'go' })).toBe('you')
+  expect(journalLabel({ ts: '', key: 'ACME-1', phase: 'ship', who: 'lead', state: 'done', note: 'ticket closed' })).toBe('')
+})
+
+test('a role\'s row in the pane carries its verdict, and a role that will not end is lost', async ($, on) => {
+  const events = [...JOURNAL.slice(0, 2),
+    { ts: '2026-11-17T10:02:00+01:00', key: 'ACME-1', phase: 'review', who: 'reviewer', state: 'start', note: '', agent_id: 'r1', auto: true },
+    { ts: '2026-11-17T10:05:00+01:00', key: 'ACME-1', phase: 'review', who: 'reviewer', state: 'done', note: 'C3 untested. More.', agent_id: 'r1', auto: true, verdict: 'changes-requested' },
+    { ts: '2026-11-17T10:06:00+01:00', key: 'ACME-1', phase: 'review', who: 'tester', state: 'start', note: '', agent_id: 't9', auto: true }]
+  on('agent.list', () => ({ value: [] }))
+  on('state.get', (_: unknown, e: any) => {
+    if (e.key === 'snapshot') return { value: { value: { shape: 'snapshot-2', value: { dir: '/a/subjects/ACME-1', key: 'ACME-1', events, at: Date.parse('2026-11-17T10:21:00+01:00'), epic: null } }, version: 1 } }
+    return { value: { value: undefined, version: 0 } }
+  })
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect((await ui.find({ type: 'Button', text: /reviewer/ }))?.text).toMatch(/^✗ reviewer +C3 untested /)
+  expect((await ui.find({ type: 'Button', text: /tester/ }))?.text).toMatch(/^✗ tester +ended with no report/)
+  await ui.unmount()
+  const role = analyse(events).roles.find(r => r.name === 'tester')!
+  expect(lost(role, null, role.start + 999, false)).toBe(false)
+  expect(lost(role, new Map([['t9', { description: '', status: 'running' }]]), role.start + 999, false)).toBe(false)
+  expect(lost(role, new Map(), role.start + 999, false)).toBe(true)
+})
+
+test('checks take one line each and fold to a count', async ($, on) => {
+  const events = [...JOURNAL, { ts: '2026-11-17T10:16:00+01:00', key: 'ACME-1', phase: 'dev', who: 'lead', state: 'check', note: 'lint: 2 errors', ok: false }]
+  on('state.get', (_: unknown, e: any) => {
+    if (e.key === 'snapshot') return { value: { value: { shape: 'snapshot-2', value: { dir: '/a/subjects/ACME-1', key: 'ACME-1', events, at: Date.parse('2026-11-17T10:21:00+01:00'), epic: null } }, version: 1 } }
+    if (e.key === 'sections') return { value: { value: { shape: 'sections-1', value: { roles: true, checks: false, journal: true } }, version: 1 } }
+    return { value: { value: undefined, version: 0 } }
+  })
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect((await ui.find({ type: 'Button', text: /LEAD'S CHECKS/ }))?.text).toMatch(/1 ✓ 1 ✗$/)
+  await ui.unmount()
+})
+
+test('chat rows: the key reads #n, the session key leaves descriptions, a checkpoint lists its items', async ($, on) => {
+  expect(shortKey('42')).toBe('#42')
+  expect(shortKey('ACME-1')).toBe('ACME-1')
+  expect(withoutKey('Refine #42', '42')).toBe('Refine')
+  expect(withoutKey('Tests for #42', '42')).toBe('Tests')
+  expect(withoutKey('Review ACME-1, loop 2', 'ACME-1')).toBe('Review, loop 2')
+  expect(items(['refine', 'lead', 'waiting', 'Checkpoint 1: go', '--item', 'C1 export', '--item', 'C2 order'])).toEqual(['C1 export', 'C2 order'])
+  on('state.get', () => ({ value: { value: undefined, version: 0 } }))
+  const ui = await $.ui.mount(TOOL('Bash', { command: 'python3 archive.py event ACME-1 refine lead waiting "Checkpoint 1: your go" --item "C1 export as Markdown"' }))
+  expect(await ui.find({ type: 'Text', text: /^C1 export as Markdown$/ })).toBeTruthy()
+  await ui.unmount()
+})
+
+test('an abandoned ticket does not read as shipped', async ($, on) => {
+  const events = [...JOURNAL, { ts: '2026-11-17T10:30:00+01:00', key: 'ACME-1', phase: 'dev', who: 'lead', state: 'done', note: 'ticket abandoned: duplicate' }]
+  on('state.get', (_: unknown, e: any) => {
+    if (e.key === 'snapshot') return { value: { value: { shape: 'snapshot-2', value: { dir: '/a/subjects/ACME-1', key: 'ACME-1', events, at: 0, epic: null } }, version: 1 } }
+    return { value: { value: undefined, version: 0 } }
+  })
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect((await ui.find({ type: 'Text', text: /^◆ quorum/ }))?.text).toMatch(/● abandoned$/)
+  expect(await ui.find({ type: 'Text', text: /Abandoned · 30 min/ })).toBeTruthy()
   await ui.unmount()
 })

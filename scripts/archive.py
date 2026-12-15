@@ -184,14 +184,16 @@ class Archive:
         self.append(key, {"ts": now(), "key": key, "phase": subject["phase"], "who": "lead", "state": "check",
                           "note": f"{label}: {value}", "ok": ok})
 
-    def close(self, key: str) -> None:
+    def close(self, key: str, abandoned: str | None = None) -> None:
+        """Close a delivered ticket, or an abandoned one with the reason: the panel shows it so, not as shipped."""
         subject = self.load(key)
         subject["status"] = "done"
         subject["closedAt"] = now()
         self.save(subject)
         if subject.get("reworkRounds"):
             self.child_status(subject, "delivered", only_from=("running", "waiting", "blocked"))
-        self.append(key, {"ts": now(), "key": key, "phase": subject["phase"], "who": "lead", "state": "done", "note": "ticket closed"})
+        note = f"ticket abandoned: {abandoned}" if abandoned else "ticket closed"
+        self.append(key, {"ts": now(), "key": key, "phase": subject["phase"], "who": "lead", "state": "done", "note": note})
         current = self.root / "current.json"
         if current.is_file() and json.loads(current.read_text()).get("key") == key:
             current.unlink()
@@ -258,12 +260,13 @@ def main(argv: list[str]) -> int:
     for name in ("key", "phase", "who", "state", "note"):
         p.add_argument(name)
     p.add_argument("--agent-id"); p.add_argument("--model"); p.add_argument("--duration", type=int); p.add_argument("--auto", action="store_true")
+    p.add_argument("--item", action="append", help="a line of what a checkpoint asks to approve (a criterion, a commit); repeatable")
     p = sub.add_parser("check"); p.add_argument("key"); p.add_argument("label"); p.add_argument("value")
     group = p.add_mutually_exclusive_group(required=True); group.add_argument("--ok", action="store_true"); group.add_argument("--ko", action="store_true")
     p = sub.add_parser("set"); p.add_argument("key")
     for name in ("--title", "--url", "--status", "--digest", "--base-branch", "--base-sha", "--epic", "--link"):
         p.add_argument(name)
-    sub.add_parser("close").add_argument("key")
+    p = sub.add_parser("close"); p.add_argument("key"); p.add_argument("--abandoned", metavar="WHY", help="the ticket is dropped, not delivered: why")
     p = sub.add_parser("current"); p.add_argument("key", nargs="?"); p.add_argument("--clear", action="store_true")
     sub.add_parser("show").add_argument("key")
     sub.add_parser("list"); sub.add_parser("validate"); sub.add_parser("digest")
@@ -289,7 +292,7 @@ def main(argv: list[str]) -> int:
         print(archive.dir(args.key))
     elif args.command == "event":
         archive.event(args.key, args.phase, args.who, args.state, args.note,
-                      agent_id=args.agent_id, model=args.model, duration_s=args.duration, auto=args.auto)
+                      agent_id=args.agent_id, model=args.model, duration_s=args.duration, auto=args.auto, items=args.item)
     elif args.command == "check":
         archive.check(args.key, args.label, args.value, args.ok)
     elif args.command == "set":
@@ -306,7 +309,7 @@ def main(argv: list[str]) -> int:
             subject.setdefault("links", []).append({"type": kind, "key": other})
         archive.save(subject)
     elif args.command == "close":
-        archive.close(args.key)
+        archive.close(args.key, args.abandoned)
     elif args.command == "current":
         path = archive.root / "current.json"
         if args.clear:
