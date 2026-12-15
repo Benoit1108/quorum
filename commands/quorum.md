@@ -21,6 +21,7 @@ Tools, with `Q="${CLAUDE_PLUGIN_ROOT}/scripts"`:
 - `python3 "$Q/forge_cli.py" …` — the forge (GitLab or GitHub), normalised, never publishing.
 - `python3 "$Q/archive.py" new|event|check|set|close|show …` — the ticket's archive. Its subject
   directory (`_archive/subjects/<KEY>`) holds the journal and every role's report (`steps/`).
+- `python3 "$Q/tokens.py" <KEY>` — tokens spent on the ticket per role, from the local transcripts.
 
 Talk to the user in `owner.language`. A session must run on the strongest model available: it checks
 the roles' work.
@@ -45,7 +46,8 @@ python3 "$Q/archive.py" check <KEY> "<label>" "<value>" --ok|--ko
 - A note is one sentence, never empty, never client data.
 - A `check` label names what was re-run in a few words (`unit orders`, `phpstan full`); the value
   carries the result. The panel shows two lines per entry and the whole note on a click.
-- Ticket delivered or abandoned: `archive.py close <KEY>`.
+- Ticket delivered or abandoned: `archive.py close <KEY>`, after adding the line of
+  `tokens.py <KEY>` (total) to `summary.md` when there is one.
 
 To resume a ticket, read its archive first (`archive.py show <KEY>` and the journal): it says where
 things stand.
