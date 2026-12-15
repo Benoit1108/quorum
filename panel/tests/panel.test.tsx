@@ -37,11 +37,13 @@ test('you or the lead clear the wait, a role event does not', () => {
 
 test('the pane shows the ticket, the wait and the roles', async ($, on) => {
   on('state.get', (_, e: any) => {
-    if (e.key === 'snapshot') return { value: { value: { shape: 'snapshot-2', value: { dir: '/a/subjects/ACME-1', key: 'ACME-1', events: JOURNAL, at: Date.parse('2026-11-17T10:21:00+01:00'), epic: null } }, version: 1 } }
+    if (e.key === 'snapshot') return { value: { value: { shape: 'snapshot-2', value: { dir: '/a/subjects/ACME-1', key: 'ACME-1', events: JOURNAL, at: Date.parse('2026-11-17T10:21:00+01:00'), epic: null, title: 'Export a reading list' } }, version: 1 } }
     return { value: { value: undefined, version: 0 } }
   })
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  expect((await ui.find({ type: 'Text', text: /^ACME-1 / }))?.text).toContain('3/5')
+  expect((await ui.find({ type: 'Text', text: /^◆ quorum · ACME-1 / }))?.text).toMatch(/● waiting$/)
+  expect(await ui.find({ type: 'Text', text: /^Export a reading list$/ })).toBeTruthy()
+  expect((await ui.find({ type: 'Text', text: /^━.*Build 3\/5/ }))?.text).toContain('Build 3/5 · 21 min')
   expect(await ui.find({ type: 'Text', text: /YOUR TURN/ })).toBeTruthy()
   expect(await ui.find({ type: 'Button', text: /backend.*6 min/ })).toBeTruthy()
   await ui.unmount()

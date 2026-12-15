@@ -36,8 +36,8 @@ export type Child = {
 /** An epic attached to the session: its title and its tickets in order. */
 export type Epic = { title: string; children: Child[] }
 
-/** What the pane read last: the subject directory attached to the session, its events, and the epic it is. */
-export type Snapshot = { dir: string | null; key: string | null; events: Event[]; at: number; epic: Epic | null }
+/** What the pane read last: the subject directory attached to the session, its events, the epic it is, and its title. */
+export type Snapshot = { dir: string | null; key: string | null; events: Event[]; at: number; epic: Epic | null; title?: string }
 
 /** Folded or unfolded sections. */
 export type Sections = { roles: boolean; checks: boolean; journal: boolean; tickets?: boolean }

@@ -214,11 +214,12 @@ async function refresh($: EngineInterface) {
   const custom = settings?.colors && typeof settings.colors === 'object' ? settings.colors as Record<string, string> : {}
   if (JSON.stringify(await read($, colors)) !== JSON.stringify(custom)) await update($, colors, () => custom)
   const epic = dir ? await readEpic($, dir) : null
+  const title: string = dir ? (await readJson($, `${dir}/subject.json`))?.title ?? '' : ''
   const before = await read($, snapshot)
   const same = before.dir === dir && before.events.length === events.length && before.events.at(-1)?.ts === events.at(-1)?.ts
-    && JSON.stringify(before.epic) === JSON.stringify(epic)
+    && JSON.stringify(before.epic) === JSON.stringify(epic) && (before.title ?? '') === title
   const ticking = dir && analyse(events).roles.some(r => r.running)
-  if (!same || ticking) await update($, snapshot, () => ({ dir, key, events, at: Date.now(), epic }))
+  if (!same || ticking) await update($, snapshot, () => ({ dir, key, events, at: Date.now(), epic, title }))
 
   // Opens by itself once per ticket: closed by you, it stays closed.
   if (key && (await read($, autoOpened)) !== key) {
@@ -369,7 +370,7 @@ export const register: Register = on => {
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Text, Button, Link } = $.ui.resolve(e)
     const snap = await read($, snapshot)
-    const { key, events, at, epic } = snap
+    const { key, events, at, epic, title = '' } = snap
     const s = await read($, sections)
     const open = await read($, unfolded)
     const shown = await read($, entry)
@@ -556,9 +557,14 @@ export const register: Register = on => {
     const phaseName = v.closed ? 'Shipped' : v.phase >= 0 ? PHASES[v.phase]?.[1] ?? '' : 'Starting'
     // Rework is a sixth phase only once a ticket is in it: a first run reads 1/5 to 5/5.
     const steps = v.phase === PHASES.length - 1 ? PHASES.length : PHASES.length - 1
-    const rank = v.phase >= 0 && !v.closed ? `  ${v.phase + 1}/${steps}` : ''
+    const rank = v.phase >= 0 && !v.closed ? ` ${v.phase + 1}/${steps}` : ''
     const elapsed = v.start ? span(nowS - v.start) : ''
-    const filled = v.closed ? W : v.phase < 0 ? 0 : Math.min(W, Math.round((W * (v.phase + 0.5)) / steps))
+    // As in the README's demo: quorum, the ticket and its state; its title; the bar, then the phase.
+    const shortKey = /^\d+$/.test(key) ? `#${key}` : key
+    const state = `● ${status}`
+    const stage = `  ${phaseName}${rank}`
+    const bar = Math.max(8, W - stage.length - (elapsed ? elapsed.length + 3 : 0))
+    const filled = v.closed ? bar : v.phase < 0 ? 0 : Math.min(bar, Math.round((bar * (v.phase + 0.5)) / steps))
 
     return (
       <Box flexDirection="column" gap={1} {...frame}>
@@ -569,13 +575,17 @@ export const register: Register = on => {
         )}
         <Box flexDirection="column">
           <Text>
-            <Text color={C.text} bold>{key}  </Text>
-            <Text color={color} bold>{phaseName}</Text>
-            <Text color={C.dim}>{rank}{gap(W, key, '  ', phaseName, rank, elapsed)}{elapsed}</Text>
+            <Text color={C.lead} bold>{'◆ quorum'}</Text>
+            <Text color={C.dim}>{' · '}</Text>
+            <Text color={C.text} bold>{shortKey}</Text>
+            <Text color={color}>{gap(W, '◆ quorum · ', shortKey, state)}{state}</Text>
           </Text>
+          {title ? <Text color={C.dim}>{cut(title, W)}</Text> : null}
           <Text>
-            <Text color={color}>{'━'.repeat(filled)}</Text>
-            <Text color={C.faint}>{'╌'.repeat(W - filled)}</Text>
+            <Text color={v.closed ? C.done : C.lead}>{'━'.repeat(filled)}</Text>
+            <Text color={C.faint}>{'─'.repeat(bar - filled)}</Text>
+            <Text color={C.text} bold>{stage}</Text>
+            <Text color={C.dim}>{elapsed ? ` · ${elapsed}` : ''}</Text>
           </Text>
         </Box>
 
