@@ -102,6 +102,17 @@ class ArchiveTest(unittest.TestCase):
             handle.write("{not json\n")
         self.assertEqual(len(self.archive.validate()), 1)
 
+    def test_set_records_the_merge_request_and_refuses_it_as_a_link(self):
+        self.archive.new("ACME-1", None, None, None, False)
+        base = ["--archive", str(self.root), "set", "ACME-1"]
+        self.assertEqual(A.main(base + ["--mr", "https://forge.example/acme/-/merge_requests/7"]), 0)
+        self.assertEqual(A.main(base + ["--link", "https://forge.example/acme/-/merge_requests/7"]), 2)
+        self.assertEqual(A.main(base + ["--link", "blocks:ACME-2"]), 0)
+        subject = self.archive.load("ACME-1")
+        self.assertEqual(subject["mr"], "https://forge.example/acme/-/merge_requests/7")
+        self.assertEqual(subject["links"], [{"type": "blocks", "key": "ACME-2"}])
+        self.assertEqual(self.archive.validate(), [])
+
     def test_key_cannot_escape_the_archive(self):
         with self.assertRaises(SystemExit):
             self.archive.dir("../etc")

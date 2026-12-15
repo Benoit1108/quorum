@@ -33,6 +33,10 @@
     "url": {
       "type": "string"
     },
+    "mr": {
+      "type": "string",
+      "description": "The merge request (or pull request) opened for this ticket: its URL."
+    },
     "status": {
       "enum": [
         "open",

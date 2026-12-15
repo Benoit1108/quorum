@@ -39,6 +39,7 @@ IN_PROGRESS = ("running", "waiting", "blocked")
 FINISHED = ("delivered", "skipped")
 STATES = ("start", "done", "waiting", "blocked", "check")
 STATUS_OF_STATE = {"waiting": "waiting", "blocked": "blocked"}
+LINK_KINDS = ("blocks", "blocked-by", "relates-to", "follows")
 SCHEMA = Path(__file__).resolve().parent.parent / "schema" / "subject.schema.json"
 
 
@@ -264,7 +265,7 @@ def main(argv: list[str]) -> int:
     p = sub.add_parser("check"); p.add_argument("key"); p.add_argument("label"); p.add_argument("value")
     group = p.add_mutually_exclusive_group(required=True); group.add_argument("--ok", action="store_true"); group.add_argument("--ko", action="store_true")
     p = sub.add_parser("set"); p.add_argument("key")
-    for name in ("--title", "--url", "--status", "--digest", "--base-branch", "--base-sha", "--epic", "--link"):
+    for name in ("--title", "--url", "--mr", "--status", "--digest", "--base-branch", "--base-sha", "--epic", "--link"):
         p.add_argument(name)
     p = sub.add_parser("close"); p.add_argument("key"); p.add_argument("--abandoned", metavar="WHY", help="the ticket is dropped, not delivered: why")
     p = sub.add_parser("current"); p.add_argument("key", nargs="?"); p.add_argument("--clear", action="store_true")
@@ -297,7 +298,7 @@ def main(argv: list[str]) -> int:
         archive.check(args.key, args.label, args.value, args.ok)
     elif args.command == "set":
         subject = archive.load(args.key)
-        for field in ("title", "url", "status", "epic"):
+        for field in ("title", "url", "mr", "status", "epic"):
             if getattr(args, field) is not None:
                 subject[field] = getattr(args, field)
         if args.digest:
@@ -306,6 +307,10 @@ def main(argv: list[str]) -> int:
             subject["base"] = {"branch": args.base_branch or subject.get("base", {}).get("branch", ""), "sha": args.base_sha}
         if args.link:
             kind, _, other = args.link.partition(":")
+            if kind not in LINK_KINDS or not other or "/" in other:
+                print(f"--link takes <{'|'.join(LINK_KINDS)}>:<KEY>, another ticket; the merge request goes in --mr <url>",
+                      file=sys.stderr)
+                return 2
             subject.setdefault("links", []).append({"type": kind, "key": other})
         archive.save(subject)
     elif args.command == "close":

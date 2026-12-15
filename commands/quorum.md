@@ -208,7 +208,8 @@ decides.
    checkpoint 1. The user may approve everything, or the commits only.
 3. With the go, **you** run the commit plan (no tool attribution), then check that each commit passes
    static analysis alone: check out each commit detached in the main checkout (clean tree), run the
-   analysis, come back to the branch. Then push and open the merge request with the `mr` skill.
+   analysis, come back to the branch. Then push and open the merge request with the `mr` skill, and
+   record it: `archive.py set <KEY> --mr <url>` (`--link` is for another ticket, `<kind>:<KEY>`).
    Checkpoint 2 **is** its go: tell the skill the push and the draft are approved, and do not ask
    again; ask only if what it would open differs from the approved draft (target, title, reviewers).
    Title in the commit format. With `criteriaComment: ship`, publish the criteria comment once the
