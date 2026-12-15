@@ -189,6 +189,11 @@
     },
     "closedAt": {
       "type": "string"
+    },
+    "reworkRounds": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Times review feedback reopened the delivered ticket."
     }
   }
 }

@@ -12,6 +12,7 @@ always rereads and submits from the forge. Counterpart of the `review` skill.
 Tools, with `Q="${CLAUDE_PLUGIN_ROOT}/scripts"`:
 - `python3 "$Q/forge_cli.py" <command>`: `whoami`, `mrs --mine`, `mr N`, `diff N`, `threads N --unresolved`,
   `drafts N`, `draft N --body-file F [--reply-to THREAD] [--resolve]`, `draft-delete N ID`. It never publishes.
+- `python3 "$Q/archive.py" show|event|check|close <KEY> …`: the quorum archive of the ticket, when it has one.
 - `python3 "$Q/config-get.py" [key]`: `forge.*`, `tracker.*`, `commit.*`, `checks.*`, `guards.forbid`,
   `owner.language`, `knowledge.*`, `addenda`.
 
@@ -61,6 +62,21 @@ Tools, with `Q="${CLAUDE_PLUGIN_ROOT}/scripts"`:
 - URL or number → use it (a URL from another project than `forge.project`: say so and ask).
 - Empty → `forge_cli.py mrs --mine`, offered with **AskUserQuestion** (title, `source → target`,
   unresolved threads count when known).
+
+### The ticket's archive
+
+When the MR's ticket key (branch name or title) has a subject in the archive
+(`archive.py show <KEY>` succeeds), the rework is part of that ticket, wherever it is run from: a
+plain session, `/quorum <KEY> rework`, an epic's ticket session. Journal it so the panel and the
+epic show it:
+- now: `archive.py event <KEY> rework lead start "<N> threads from <reviewers>"`; on a delivered
+  ticket it reopens the subject and counts a rework round (its epic line goes back to running);
+- after the checks of step 7: `archive.py check <KEY> "<check>" "<result>" --ok|--ko`;
+- after step 8: `archive.py check <KEY> "review round <n>" "<k> remarks: <f> fixed, <d> declined, <w> waiting" --ok`;
+- at the end: `archive.py event <KEY> rework lead waiting "Left: <what the user must do>"`, then,
+  once pushed with nothing left on your side, `archive.py close <KEY>`.
+
+No subject: skip this, the skill works the same without quorum's archive.
 
 ## Step 2 — Threads to handle
 
@@ -212,3 +228,4 @@ work the reviewer cannot see.
 - [ ] Nudge left **last** (GitLab) or given in the chat (GitHub)
 - [ ] **No** publication, direct resolution, approval, merge or re-request triggered
 - [ ] Recap shown, with the state block for the next round
+- [ ] Ticket with a quorum subject: rework journaled (start, checks, review round, close)

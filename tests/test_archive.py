@@ -56,6 +56,33 @@ class ArchiveTest(unittest.TestCase):
         self.assertFalse((self.root / "current.json").exists())
         self.assertEqual(self.archive.load("ACME-1")["status"], "done")
 
+    def test_rework_reopens_a_delivered_ticket_and_counts_rounds(self):
+        self.archive.new("ACME-1", None, None, None, False)
+        self.archive.event("ACME-1", "ship", "lead", "start", "commits")
+        self.archive.close("ACME-1")
+        self.archive.event("ACME-1", "rework", "lead", "start", "two remarks")
+        subject = self.archive.load("ACME-1")
+        self.assertEqual(subject["status"], "active")
+        self.assertNotIn("closedAt", subject)
+        self.assertEqual(subject["reworkRounds"], 1)
+        self.archive.event("ACME-1", "rework", "lead", "start", "resumed")
+        self.assertEqual(self.archive.load("ACME-1")["reworkRounds"], 1)
+        self.archive.close("ACME-1")
+        self.archive.event("ACME-1", "rework", "lead", "start", "second review")
+        self.assertEqual(self.archive.load("ACME-1")["reworkRounds"], 2)
+        self.assertEqual(self.archive.validate(), [])
+
+    def test_rework_moves_the_ticket_line_of_its_epic(self):
+        self.archive.new("EPIC-1", None, None, None, False, kind="epic")
+        self.archive.new("ACME-1", None, None, None, False, epic="EPIC-1")
+        self.archive.child("EPIC-1", "ACME-1", status="delivered")
+        self.archive.close("ACME-1")
+        status = lambda: self.archive.load("EPIC-1")["children"][0]["status"]
+        self.archive.event("ACME-1", "rework", "lead", "start", "remarks")
+        self.assertEqual(status(), "running")
+        self.archive.close("ACME-1")
+        self.assertEqual(status(), "delivered")
+
     def test_validate_reports_a_broken_journal_line(self):
         self.archive.new("ACME-1", None, None, None, False)
         with open(self.archive.dir("ACME-1") / "journal.jsonl", "a") as handle:

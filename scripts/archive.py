@@ -117,6 +117,12 @@ class Archive:
         event.update({k: v for k, v in extra.items() if v not in (None, False)})
         self.append(key, event)
         subject["phase"] = phase
+        if phase == "rework" and who == "lead" and state == "start" and subject["status"] == "done":
+            # Review feedback on a delivered ticket reopens it: the panel and the epic show it again.
+            subject["status"] = "active"
+            subject.pop("closedAt", None)
+            subject["reworkRounds"] = subject.get("reworkRounds", 0) + 1
+            self.child_status(subject, "running")
         if subject["status"] != "done":
             subject["status"] = STATUS_OF_STATE.get(state, "active")
         self.save(subject)
@@ -183,10 +189,21 @@ class Archive:
         subject["status"] = "done"
         subject["closedAt"] = now()
         self.save(subject)
+        if subject.get("reworkRounds"):
+            self.child_status(subject, "delivered", only_from=("running", "waiting", "blocked"))
         self.append(key, {"ts": now(), "key": key, "phase": subject["phase"], "who": "lead", "state": "done", "note": "ticket closed"})
         current = self.root / "current.json"
         if current.is_file() and json.loads(current.read_text()).get("key") == key:
             current.unlink()
+
+    def child_status(self, subject: dict, status: str, only_from: tuple[str, ...] | None = None) -> None:
+        """Moves a ticket's line in its epic, when it has one, for a rework done outside the epic's lead."""
+        epic = subject.get("epic")
+        if not epic or not (self.dir(epic) / "subject.json").is_file():
+            return
+        entry = next((c for c in self.load(epic).get("children", []) if c["key"] == subject["key"]), None)
+        if entry and (only_from is None or entry["status"] in only_from):
+            self.child(epic, subject["key"], status=status)
 
     def set_current(self, key: str, phase: str, state: str) -> None:
         write_json(self.root / "current.json", {"key": key, "phase": phase, "state": state, "at": now()})

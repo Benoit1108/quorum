@@ -209,7 +209,8 @@ decides.
 ## Phase rework (`/quorum <KEY> rework`)
 
 When human reviewers comment on the merge request. Resumable: read the archive, then:
-1. `event … rework lead start "…"`. Read the **unresolved** threads as the `rework` skill does
+1. `event … rework lead start "…"`, also when the user only asked to "handle the review" and the
+   `rework` skill took it: the ticket's archive is the panel's only source. Read the **unresolved** threads as the `rework` skill does
    (`forge_cli.py threads N --unresolved`, line and diff context). Check
    each remark against the code and the ticket; if the merge request and the ticket settled it
    otherwise, say so.
@@ -222,7 +223,10 @@ When human reviewers comment on the merge request. Resumable: read the archive, 
 5. On the go: create the fixups, `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash <base>`, static
    analysis per commit, `git push --force-with-lease`, draft answers left for the user to publish.
    After an approval, the only job to re-run is the approvals check, **on a go**.
-6. `event … rework lead waiting "Left: …"`.
+6. `check <KEY> "review round <n>" "<k> remarks: <f> fixed, <d> declined, <w> waiting" --ok`, then
+   `event … rework lead waiting "Left: …"` and, once pushed with nothing left on your side,
+   `archive.py close <KEY>`. A rework on a delivered ticket reopens it (`reworkRounds` counts the
+   rounds) and puts its epic line back to running until it is closed again.
 
 ## Guardrails
 
