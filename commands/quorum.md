@@ -139,9 +139,11 @@ user, and work around it (yourself or with another role) only with their agreeme
 3. `analyst` in mode `after-refinement`. If a point remains open, development does not start.
 4. **Checkpoint 1**: show the testable criteria (with their ids and kinds), the split, the
    specialists planned, and the **criteria comment** for the ticket: the numbered list, as the
-   `tracker` skill drafts it. The go publishes that comment on the ticket (it is the write the user
-   approves) and starts development. Without a go, stop there. Tests, commits and the merge request
-   cite only ids found in that comment.
+   `tracker` skill drafts it. The go writes the list to `<ticket dir>/criteria.md` and starts
+   development; with `workflow.criteriaComment: checkpoint1` (the default) it also publishes that
+   comment on the ticket (it is the write the user approves). With `ship`, the comment waits for
+   checkpoint 2. Without a go, stop there. Tests, commits and the merge request cite only ids found
+   in `criteria.md`.
 
 **Support ticket framed with you** (no separate refinement): steps 2 and 3 merge into checkpoint 1;
 you ask the analyst's choices as questions and write the criteria from the answers.
@@ -190,13 +192,16 @@ decides.
    commit message and the description with the criteria: a statement copied from the ticket and false
    on the diff, or a forgotten case, goes back to the shipper.
 2. **Checkpoint 2**: show the diff summary, the commit plan, the merge request draft, the small
-   fixes made on the way and the lines added to the follow-up register. The user may approve everything, or the commits only.
+   fixes made on the way and the lines added to the follow-up register; with
+   `workflow.criteriaComment: ship`, the criteria comment too, updated with what changed since
+   checkpoint 1. The user may approve everything, or the commits only.
 3. With the go, **you** run the commit plan (no tool attribution), then check that each commit passes
    static analysis alone: check out each commit detached in the main checkout (clean tree), run the
    analysis, come back to the branch. Then push and open the merge request with the `mr` skill.
    Checkpoint 2 **is** its go: tell the skill the push and the draft are approved, and do not ask
    again; ask only if what it would open differs from the approved draft (target, title, reviewers).
-   Title in the commit format.
+   Title in the commit format. With `criteriaComment: ship`, publish the criteria comment once the
+   merge request is open (`tracker` skill), then record the ticket's digest.
 4. Then, without asking, follow the pipeline with the `pipeline` skill and diagnose a red job; never
    re-run a job without a go. What remains (tracker comment, transition, follow-up tickets)
    goes to the journal as `waiting` "Left: …" and is proposed as drafts.
@@ -264,9 +269,10 @@ an `archive.py` call on a ticket's key would move this session — and its panel
   agenda with the user as questions, as in phase refine. A decision that holds for several tickets
   goes to `<epic dir>/decisions.md` (one line each, with the tickets concerned).
 - `analyst` in `after-refinement` mode, then **checkpoint 1 for each ticket**: its testable criteria,
-  its split, its specialists, its criteria comment. With the go, publish that comment on the ticket
-  (`tracker` skill), write the criteria to `<ticket dir>/criteria.md` and record the ticket's digest
-  (`set <KEY> --digest`) after the comment, so it does not read as drift. When `decisions.md` holds
+  its split, its specialists, its criteria comment. With the go, write the criteria to
+  `<ticket dir>/criteria.md`; with `workflow.criteriaComment: checkpoint1`, publish that comment on
+  the ticket (`tracker` skill) and record the ticket's digest (`set <KEY> --digest`) after the
+  comment, so it does not read as drift; with `ship`, the comment waits for each ticket's checkpoint 2. When `decisions.md` holds
   decisions shared by several tickets, propose one comment on the epic too, listing them.
 - No code starts before every ticket that will run has its checkpoint 1.
 

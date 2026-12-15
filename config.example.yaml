@@ -81,3 +81,4 @@ steps:
 workflow:
   branching: feature-branches     # or trunk: commits on the default branch, no merge request
   ticketSessions: worktree        # where an epic's ticket sessions write; checkout for a stack that mounts the main checkout
+  criteriaComment: checkpoint1    # or ship: the criteria comment goes on the ticket at checkpoint 2

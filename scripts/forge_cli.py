@@ -14,6 +14,7 @@
   forge_cli.py draft-delete NUMBER DRAFT_ID
   forge_cli.py mr-create --source B --target T --title T --body-file F [--reviewer U ...] [--draft] [--assignee-me]
   forge_cli.py mr-retarget NUMBER --target T
+  forge_cli.py repo                  {"path": "group/project"}: what `glab -R` / `gh -R` take
 
 Output: JSON, normalised the same way for both forges (see the dataclasses' docs below). The forge
 comes from the project configuration (`forge.kind`, `forge.project`, `forge.host`).
@@ -352,7 +353,7 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="forge_cli.py", description=__doc__.split("\n")[0])
     parser.add_argument("--cwd", default=".")
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("whoami"); sub.add_parser("protected")
+    sub.add_parser("whoami"); sub.add_parser("protected"); sub.add_parser("repo")
     p = sub.add_parser("mrs"); p.add_argument("--mine", action="store_true"); p.add_argument("--source"); p.add_argument("--reviewer-me", action="store_true")
     p.add_argument("--state", choices=["opened", "merged"], default="opened"); p.add_argument("--limit", type=int)
     for name in ("mr", "diff", "drafts"):
@@ -376,6 +377,7 @@ def main(argv: list[str]) -> int:
         c = args.command
         if c == "whoami": result = forge.whoami()
         elif c == "protected": result = forge.protected()
+        elif c == "repo": result = {"path": forge.repo() if callable(forge.repo) else forge.project}
         elif c == "mrs": result = forge.mrs(args.mine, args.source, args.reviewer_me, args.state, args.limit)
         elif c == "mr": result = forge.mr(args.number)
         elif c == "diff": print(forge.diff(args.number)); return 0

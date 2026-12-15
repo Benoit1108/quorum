@@ -128,12 +128,12 @@ the branch will be pushed), wait for the go, then:
 git push -u origin <branch>                       # part of the validated go
 body=$(mktemp)                                    # outside the repository; write the description there
 python3 "$Q/forge_cli.py" mr-create --source <branch> --target <base> --title "<title>" \
-  --body-file "$body" --reviewer <user1> --reviewer <user2> [--draft]
+  --body-file "$body" --reviewer <user1> --reviewer <user2> --assignee-me [--draft]
 ```
 
-`forge_cli.py mr-create` neither pushes nor assigns. Assign the user afterwards —
-GitLab: `glab mr update <N> -R <forge.project> --assignee @me` /
-GitHub: `gh pr edit <N> -R <forge.project> --add-assignee @me`.
+`forge_cli.py mr-create` does not push; `--assignee-me` assigns the user. Any later `glab` / `gh`
+command takes `-R` from `forge_cli.py repo` (its `path`), never `forge.project`: on GitLab that may be
+a numeric id, which `glab -R` refuses.
 
 ## Step 8 — After creation
 

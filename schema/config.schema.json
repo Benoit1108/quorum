@@ -519,6 +519,14 @@
           ],
           "default": "worktree",
           "description": "Where an epic's background ticket sessions write. checkout: the main checkout, for a local stack that mounts it; needs worktree.bgIsolation none in the repository's .claude/settings.local.json."
+        },
+        "criteriaComment": {
+          "enum": [
+            "checkpoint1",
+            "ship"
+          ],
+          "default": "checkpoint1",
+          "description": "When the numbered criteria are published on the ticket: with the go of checkpoint 1, or with the go of checkpoint 2, once the work is done and validated. The ids are the same either way; until then they live in the ticket's criteria.md."
         }
       }
     }
