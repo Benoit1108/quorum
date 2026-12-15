@@ -53,6 +53,8 @@ declare module 'claude-code' {
       entry: Shaped<string | null>
       /** Colour per role, from the pack (`panel.colors`) over the defaults: a theme key, a name or #hex. */
       colors: Shaped<Record<string, string>>
+      /** The running role's spinner frame, moved on only while a role runs. */
+      frame: Shaped<number>
     }
   }
 }

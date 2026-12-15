@@ -13,6 +13,10 @@ import type { Child, Epic, Event, Sections } from '../types'
 const PANE = 'quorum-panel'
 const TITLE = 'quorum'
 const PERIOD_MS = 2000
+/** The running role's spinner, as Claude Code's own: a frame every SPIN_MS, only while a role runs. */
+const SPIN_MS = 160
+export const SPIN = ['·', '✢', '✳', '✶', '✻', '✽', '✻', '✶', '✳', '✢']
+let spinning = false
 const COLUMNS = 46
 
 const snapshot = atom({ plugin: 'quorum-panel', key: 'snapshot' } as const,
@@ -23,6 +27,7 @@ const unfolded = atom({ plugin: 'quorum-panel', key: 'unfolded' } as const, null
 const entry = atom({ plugin: 'quorum-panel', key: 'entry' } as const, null, { shape: 'entry-1' })
 const autoOpened = atom({ plugin: 'quorum-panel', key: 'autoOpened' } as const, null, { shape: 'auto-1' })
 const colors = atom({ plugin: 'quorum-panel', key: 'colors' } as const, {} as Record<string, string>, { shape: 'colors-1' })
+const spinFrame = atom({ plugin: 'quorum-panel', key: 'frame' } as const, 0, { shape: 'frame-1' })
 
 const C = { text: 'text', dim: 'subtle', faint: 'inactive', running: 'suggestion', done: 'success', waiting: 'warning', blocked: 'error', lead: 'claude' } as const
 
@@ -219,6 +224,7 @@ async function refresh($: EngineInterface) {
   const same = before.dir === dir && before.events.length === events.length && before.events.at(-1)?.ts === events.at(-1)?.ts
     && JSON.stringify(before.epic) === JSON.stringify(epic) && (before.title ?? '') === title
   const ticking = dir && analyse(events).roles.some(r => r.running)
+  spinning = !!ticking
   if (!same || ticking) await update($, snapshot, () => ({ dir, key, events, at: Date.now(), epic, title }))
 
   // Opens by itself once per ticket: closed by you, it stays closed.
@@ -232,6 +238,7 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({ name: 'quorum-panel', description: 'Open the pane of the quorum ticket in progress' })
     $.clock.every(PERIOD_MS, () => { void refresh($).catch(() => undefined) })
+    $.clock.every(SPIN_MS, () => { if (spinning) void update($, spinFrame, n => (n + 1) % SPIN.length).catch(() => undefined) })
     void refresh($).catch(() => undefined)
     return next(e)
   })
@@ -244,7 +251,7 @@ export const register: Register = on => {
     return { text: key ? `Pane of ${key} open.` : 'Pane open. No ticket is attached to this session yet.' }
   })
 
-  // The chat: a role's call is one row of its own, the role in its colour, then its verdict from the journal.
+  // The chat: a role's call is one row of its own, bullet and role in its colour, then its verdict from the journal.
   // Expanded (ctrl+o), the engine's row shows everything.
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
     const p = e.props as { tool: string; input: any; isRunning: boolean; isErrored: boolean; isInterrupted?: boolean; isExpanded?: boolean; output?: any }
@@ -263,7 +270,7 @@ export const register: Register = on => {
       const badge = p.isRunning || failed ? null : verdict(done?.verdict)
       const description = String(p.input?.description ?? '')
       const model = String(p.input?.model ?? started?.model ?? '')
-      const bullet = failed ? C.blocked : p.isRunning ? C.dim : badge?.[2] ?? C.done
+      const bullet = failed ? C.blocked : colorOf(role, custom)
       const note = done?.note && !p.isRunning ? done.note : ''
       return (
         <Box flexDirection="column">
@@ -345,7 +352,9 @@ export const register: Register = on => {
 
   // A group of shell calls holding the lead's archive calls draws each call, so the rows above show.
   on('ui.render', { component: 'ToolGroup' }, async ($, e, next) => {
-    const mine = e.props.calls.some(c => c.tool === 'Bash' && archiveCall(String((c.input as any)?.command ?? '')))
+    // Roles launched together too: each draws as its own row, in its colour.
+    const mine = e.props.calls.some(c => (c.tool === 'Bash' && archiveCall(String((c.input as any)?.command ?? '')))
+      || ((c.tool === 'Agent' || c.tool === 'Task') && String((c.input as any)?.subagent_type ?? '').startsWith('quorum:')))
     return mine && !e.props.isExpanded ? next({ ...e, props: { ...e.props, isExpanded: true } }) : next(e)
   })
 
@@ -377,6 +386,7 @@ export const register: Register = on => {
     const viewing = e.props.view?.agentId
     const held = new Map((await $.agent.list().catch(() => [])).map(a => [a.id, a.description] as const))
     const custom = await read($, colors)
+    const tick = await read($, spinFrame)
     const width = e.props.bodyColumns ?? COLUMNS
     const frame = { width, paddingLeft: 2, paddingRight: 2, paddingTop: 1 } as const
     const W = Math.max(30, width - 4)
@@ -458,7 +468,7 @@ export const register: Register = on => {
               return (
                 <Box flexDirection="column">
                   <Button key={`role-${r.id}`} plain onPress={() => { void press() }}>
-                    <Text color={r.running ? C.running : C.done}>{r.running ? '● ' : '✓ '}</Text>
+                    <Text color={r.running ? C.lead : C.done}>{r.running ? `${SPIN[tick] ?? '·'} ` : '✓ '}</Text>
                     <Text color={colorOf(r.name, custom)} bold={r.running || r.id === viewing}>{name.padEnd(nameWidth)} </Text>
                     <Text color={r.running ? C.running : C.dim}>{cut(summary, room).padEnd(Math.max(0, room))} </Text>
                     <Text color={C.dim}>{right}</Text>
