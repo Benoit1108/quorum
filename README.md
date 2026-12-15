@@ -9,7 +9,7 @@
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-57ab5a?style=flat-square"></a>
   <a href="https://docs.claude.com/en/docs/claude-code/plugins"><img alt="Claude Code plugin" src="https://img.shields.io/badge/Claude%20Code-plugin-b083f0?style=flat-square"></a>
   <img alt="GitLab and GitHub" src="https://img.shields.io/badge/forge-GitLab%20%C2%B7%20GitHub-e275ad?style=flat-square">
-  <img alt="Status: pre-release" src="https://img.shields.io/badge/status-pre--release-daaa3f?style=flat-square">
+  <a href="CHANGELOG.md"><img alt="Version 1.0.0" src="https://img.shields.io/badge/version-1.0.0-daaa3f?style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -273,7 +273,9 @@ Enable the git hooks with `git config core.hooksPath .githooks`.
 
 ## Status
 
-The team is in daily use; a first public release follows phase 5 of the [roadmap](ROADMAP.md).
+**1.0.0.** In daily use on real tickets, rework rounds and epics, with GitLab and Jira. The GitHub
+pull-request path is built and tested, and waits for its first real ticket ([roadmap](ROADMAP.md)).
+Changes: [CHANGELOG](CHANGELOG.md).
 
 ## License
 
