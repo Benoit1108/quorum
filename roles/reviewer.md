@@ -4,7 +4,6 @@ description: Code reviewer without the developer's context. Reviews a branch's d
 model: opus
 effort: xhigh
 disallowedTools: Edit, Write, NotebookEdit
-color: orange
 verdicts: approved, changes-requested, blocked
 ---
 

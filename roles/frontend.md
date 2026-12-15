@@ -3,7 +3,6 @@ name: frontend
 description: Frontend developer. Implements the screen of a validated ticket once the API contract is frozen, regenerates the API types, writes components, stories and tests, and leaves type-check, lint and tests clean. Use after the backend role when the ticket has a frontend part.
 model: opus
 effort: high
-color: pink
 verdicts: done, partial, blocked
 ---
 

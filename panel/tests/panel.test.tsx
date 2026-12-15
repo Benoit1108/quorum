@@ -210,11 +210,12 @@ test('a check the lead re-runs reads as such in the chat', async ($, on) => {
   await ui.unmount()
 })
 
-test('a wait is a box that says it is your turn', async ($, on) => {
+test('a wait reads as its checkpoint, that it is your turn, and what is asked', async ($, on) => {
   on('state.get', () => ({ value: { value: undefined, version: 0 } }))
   const ui = await $.ui.mount(TOOL('Bash', { command: 'python3 archive.py event ACME-1 refine lead waiting "Checkpoint 1: your go on C1-C4"' }))
-  expect(await ui.find({ type: 'Text', text: /YOUR TURN/ })).toBeTruthy()
-  expect(await ui.find({ type: 'Text', text: /your go on C1-C4/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /^Checkpoint 1$/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /your turn · Refine/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /^your go on C1-C4$/ })).toBeTruthy()
   await ui.unmount()
 })
 
@@ -229,6 +230,21 @@ test('a role\'s call shows its name and, once done, its verdict from the journal
   expect(await ui.find({ type: 'Text', text: /reviewer/ })).toBeTruthy()
   expect(await ui.find({ type: 'Text', text: /changes requested/ })).toBeTruthy()
   await ui.unmount()
+})
+
+test('a role\'s call is one row of its own, and the engine\'s row once expanded', async ($, on) => {
+  on('state.get', () => ({ value: { value: undefined, version: 0 } }))
+  on('ui.render', { component: 'ToolUse' }, (t, e: any) => { const { Text } = t.ui.resolve(e); return <Text>engine row</Text> })
+  const input = { subagent_type: 'quorum:analyst', description: 'Refine ACME-1', prompt: '…', model: 'haiku' }
+  const compact = await $.ui.mount(TOOL('Agent', input, { isRunning: true }))
+  expect(await compact.find({ type: 'Text', text: /engine row/ })).toBeFalsy()
+  expect(await compact.find({ type: 'Text', text: /^analyst$/ })).toBeTruthy()
+  expect(await compact.find({ type: 'Text', text: /Refine ACME-1/ })).toBeTruthy()
+  expect(await compact.find({ type: 'Text', text: /working…/ })).toBeTruthy()
+  await compact.unmount()
+  const expanded = await $.ui.mount(TOOL('Agent', input, { isExpanded: true }))
+  expect(await expanded.find({ type: 'Text', text: /engine row/ })).toBeTruthy()
+  await expanded.unmount()
 })
 
 test('other tool rows are left alone', async ($, on) => {

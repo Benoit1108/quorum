@@ -243,29 +243,44 @@ export const register: Register = on => {
     return { text: key ? `Pane of ${key} open.` : 'Pane open. No ticket is attached to this session yet.' }
   })
 
-  // The chat: a role's call carries its colour and, once done, its verdict from the journal.
+  // The chat: a role's call is one row of its own, the role in its colour, then its verdict from the journal.
+  // Expanded (ctrl+o), the engine's row shows everything.
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
-    const p = e.props as { tool: string; input: any; isRunning: boolean; isErrored: boolean; isExpanded?: boolean; output?: any }
+    const p = e.props as { tool: string; input: any; isRunning: boolean; isErrored: boolean; isInterrupted?: boolean; isExpanded?: boolean; output?: any }
     if (p.tool === 'Agent' || p.tool === 'Task') {
       const type: string = p.input?.subagent_type ?? ''
-      if (!type.startsWith('quorum:')) return next(e)
+      if (!type.startsWith('quorum:') || p.isExpanded) return next(e)
       const role = type.slice('quorum:'.length)
       const { Box, Text } = $.ui.resolve(e)
       const custom = await read($, colors)
       const { events } = await read($, snapshot)
+      const W = Math.max(40, ((e.props as any).bodyColumns ?? 100) - 6)
       const id: string | undefined = p.output?.agentId
+      const started = id ? events.find(x => x.agent_id === id && x.state === 'start') : undefined
       const done = id ? events.find(x => x.agent_id === id && x.state === 'done') : undefined
-      const badge = p.isRunning ? null : verdict(done?.verdict)
-      const row = await next(e)
+      const failed = p.isErrored || p.isInterrupted
+      const badge = p.isRunning || failed ? null : verdict(done?.verdict)
+      const description = String(p.input?.description ?? '')
+      const model = String(p.input?.model ?? started?.model ?? '')
+      const bullet = failed ? C.blocked : p.isRunning ? C.dim : badge?.[2] ?? C.done
+      const note = done?.note && !p.isRunning ? done.note : ''
       return (
         <Box flexDirection="column">
-          {row}
           <Text>
-            <Text color={colorOf(role, custom)} bold>{'  ▍'}{role}</Text>
-            {p.isRunning && <Text color={C.dim}>{'  working…'}</Text>}
-            {badge && <Text color={badge[2]} bold>{'  '}{badge[0]} {badge[1]}</Text>}
-            {done?.note && !p.isRunning && <Text color={C.dim}>{'  '}{cut(done.note, 70)}</Text>}
+            <Text color={bullet}>{'● '}</Text>
+            <Text color={colorOf(role, custom)} bold>{role}</Text>
+            {description && <Text color={C.dim}>{' · '}{cut(description, W - role.length - model.length - 8)}</Text>}
+            {model && <Text color={C.faint}>{'  '}{model}</Text>}
           </Text>
+          {(p.isRunning || failed || badge || note) && (
+            <Text>
+              <Text color={C.dim}>{'  ⎿ '}</Text>
+              {p.isRunning && <Text color={C.dim}>working…</Text>}
+              {failed && <Text color={C.blocked}>{p.isInterrupted ? 'interrupted' : 'failed'}</Text>}
+              {badge && <Text color={badge[2]}>{badge[0]} {badge[1]}</Text>}
+              {note && <Text color={C.dim}>{badge ? ' · ' : ''}{cut(note, W - 6 - (badge ? badge[1].length + 5 : 0))}</Text>}
+            </Text>
+          )}
         </Box>
       )
     }
@@ -291,11 +306,20 @@ export const register: Register = on => {
       const [phase = '', who = '', state = '', note = ''] = call.args
       const name = PHASE_NAME[phase] ?? phase
       if (state === 'waiting' || state === 'blocked') {
+        // `Checkpoint 1: your go on C1-C4` reads as a title and what is asked, as in the README's demo.
         const wait = state === 'waiting'
+        const tone = wait ? C.waiting : C.blocked
+        const [title, asked] = note.includes(': ') ? card(note) : [wait ? 'Your turn' : 'Blocked', note]
         return (
-          <Box flexDirection="column" borderStyle="round" borderColor={wait ? C.waiting : C.blocked} paddingX={1}>
-            <Text color={wait ? C.waiting : C.blocked} bold>{wait ? '✋ YOUR TURN' : '✗ BLOCKED'}<Text color={C.dim}>{'  · '}{name}</Text></Text>
-            {wrap(note, W - 4).map(line => <Text color={C.text}>{line}</Text>)}
+          <Box flexDirection="column">
+            <Text>
+              <Text color={tone}>{'● '}</Text>
+              <Text color={tone} bold>{cut(title, W - name.length - 16)}</Text>
+              <Text color={C.dim}>{' · '}{wait ? 'your turn' : 'blocked'}{' · '}{name}</Text>
+            </Text>
+            {wrap(asked, W - 4).map((line, i) => (
+              <Text><Text color={C.dim}>{i === 0 ? '  ⎿ ' : '    '}</Text><Text color={C.text}>{line}</Text></Text>
+            ))}
           </Box>
         )
       }
@@ -400,6 +424,16 @@ export const register: Register = on => {
       )
     }
 
+    // What the lead waits for, behind a bar in its tone: three lines at most.
+    const waitBlock = (w: Event) => {
+      const tone = w.state === 'waiting' ? C.waiting : C.blocked
+      return (
+        <Box flexDirection="column">
+          <Text color={tone} bold>{'▌ '}{w.state === 'waiting' ? 'YOUR TURN' : 'BLOCKED'}</Text>
+          {clamp(wrap(w.note, W - 2), 3, W - 2).map(line => <Text><Text color={tone}>{'▌ '}</Text><Text color={C.text}>{line}</Text></Text>)}
+        </Box>
+      )
+    }
     // Roles of this session: in a ticket's session, and in an epic's session while it refines.
     const rolesBox = (v: View, detail: Awaited<ReturnType<typeof roleDetail>> | null) => {
       const running = v.roles.filter(r => r.running).length
@@ -462,12 +496,7 @@ export const register: Register = on => {
             </Text>
           </Box>
 
-          {v.waiting && (
-            <Box flexDirection="column">
-              <Text color={v.waiting.state === 'waiting' ? C.waiting : C.blocked} bold>{v.waiting.state === 'waiting' ? 'YOUR TURN' : 'BLOCKED'}</Text>
-              <Text color={C.text}>{cut(v.waiting.note, W * 3)}</Text>
-            </Box>
-          )}
+          {v.waiting && waitBlock(v.waiting)}
 
           <Box flexDirection="column">
             {section('tickets', 'Tickets', 'phase · merge request')}
@@ -550,12 +579,7 @@ export const register: Register = on => {
           </Text>
         </Box>
 
-        {v.waiting && (
-          <Box flexDirection="column">
-            <Text color={v.waiting.state === 'waiting' ? C.waiting : C.blocked} bold>{v.waiting.state === 'waiting' ? 'YOUR TURN' : 'BLOCKED'}</Text>
-            <Text color={C.text}>{cut(v.waiting.note, W * 3)}</Text>
-          </Box>
-        )}
+        {v.waiting && waitBlock(v.waiting)}
 
         {rolesBox(v, detail)}
 

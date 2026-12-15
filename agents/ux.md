@@ -4,7 +4,6 @@ description: UX and UI reviewer of a screen. Checks consistency with the design 
 model: sonnet
 effort: medium
 disallowedTools: Edit, Write, NotebookEdit
-color: yellow
 ---
 <!-- Generated from roles/ux.md by scripts/build-agents.py: edit the source. -->
 

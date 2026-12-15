@@ -3,7 +3,6 @@ name: backend
 description: Backend developer. Implements a validated ticket until the tester's tests pass, looking for the existing pattern first, then leaves static analysis and formatting clean and regenerates generated contracts (API schema) when a resource changes. Use after the tester, or to fix review remarks.
 model: opus
 effort: high
-color: blue
 verdicts: done, partial, blocked
 ---
 
