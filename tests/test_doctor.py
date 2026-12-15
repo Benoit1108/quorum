@@ -32,6 +32,13 @@ class DoctorTest(unittest.TestCase):
         failures = [line for line in result.stdout.splitlines() if line.startswith("✗") and "forge:" not in line]
         self.assertEqual(failures, [], result.stdout)
 
+    def test_a_zone_root_that_does_not_exist_is_reported_not_a_crash(self):
+        result = self.run_doctor("schema: 1\nname: acme\narchive: ARCHIVE\nowner: {language: en}\n"
+                                 "forge: {kind: github, project: acme/platform, protectedBranches: [main]}\n"
+                                 "tracker: {kind: none}\nchecks: {back: {root: api, paths: ['api/*'], test: 'true', preflight: 'true'}}\n")
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertIn("✗ checks.back.root: api", result.stdout)
+
     def test_no_configuration_says_what_to_create(self):
         result = self.run_doctor(None)
         self.assertEqual(result.returncode, 1)

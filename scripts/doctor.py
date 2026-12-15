@@ -95,6 +95,9 @@ def check(cwd: Path, report: Report) -> None:
 
     for zone, settings in (config.get("checks") or {}).items():
         root = repo / settings["root"] if settings.get("root") else repo
+        if not root.is_dir():
+            report.line("fail", f"checks.{zone}.root: {settings.get('root')}", f"{root} does not exist: fix the zone's root")
+            continue
         for name in ("test", "integration", "lint", "format", "types"):
             command = settings.get(name)
             if not command:
@@ -109,6 +112,8 @@ def check(cwd: Path, report: Report) -> None:
                 passed, detail = result.returncode == 0, (result.stdout + result.stderr).strip()[-300:]
             except subprocess.TimeoutExpired:
                 passed, detail = False, "timed out after 60 s"
+            except OSError as error:
+                passed, detail = False, str(error)
             report.line("ok" if passed else "warn", f"checks.{zone}.preflight: {settings['preflight']}",
                         "" if passed else f"the environment does not serve this checkout; end-of-turn checks of {zone} "
                         f"will be skipped: {detail}")
