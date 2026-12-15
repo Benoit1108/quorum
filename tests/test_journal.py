@@ -126,7 +126,7 @@ class SessionHookTest(unittest.TestCase):
         self.assertEqual((self.archive_dir / "subjects" / "ACME-7" / done["brief"]).read_text(), "Write the red tests of ACME-7.\n")
         self.run_hook({**base, "hook_event_name": "PostToolUse", "tool_input": {"command": "scripts/archive.py close ACME-7"}})
         self.assertFalse((self.archive_dir / "sessions" / "s1").exists())
-        self.assertFalse((self.pointers / "s1").exists())
+        self.assertTrue((self.pointers / "s1").exists())  # the panel keeps showing the shipped ticket
 
     def test_recording_a_child_ticket_keeps_the_epic_session_on_the_epic(self):
         base = {"session_id": "s4", "cwd": self.tmp.name, "hook_event_name": "PostToolUse"}

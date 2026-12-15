@@ -110,8 +110,8 @@ def handle(payload: dict) -> None:
             return  # the epic's lead records a child ticket: its session stays on the epic
         pointer = journal.pointer_file(session, Path(config.get("panel.pointers", str(journal.POINTERS))).expanduser())
         if verb == "close":
+            # The session leaves the ticket; the panel keeps showing it, shipped, until the next one.
             link.unlink(missing_ok=True)
-            pointer.unlink(missing_ok=True)
             return
         link.parent.mkdir(parents=True, exist_ok=True)
         link.write_text(key)
