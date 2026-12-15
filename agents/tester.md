@@ -25,6 +25,9 @@ test cannot compile without it — say so.
 - An API resource: a cross-tenant test, an empty-collection test, a disabled-feature test when the
   resource has a flag.
 - A `match` or switch over a list declared elsewhere (enum): an exhaustiveness test over all cases.
+- A value received from another part of the application (a link, a widget, a query parameter): a test
+  where it is absent from the data the receiver looks it up in, besides the nominal one. In mode
+  browser, prepare that case too: a check that only uses values present everywhere proves nothing.
 - Test **our** behaviour: never the framework's (its error texts, its router), never a state only a
   hand edit of the storage could create. Name tests after the behaviour, not after a criterion id:
   the mapping *criterion → test* goes in your report and in the merge request.
