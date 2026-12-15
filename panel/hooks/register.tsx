@@ -6,7 +6,7 @@ import type { Child, Epic, Event, Sections } from '../types'
 // Pane beside the chat for the quorum ticket of this session. It only reads:
 //   ~/.local/share/quorum/sessions/<session_id>  → the subject directory (written by hooks/session.py)
 //   <subject directory>/journal.jsonl              → the journal (archive.py and the role hooks)
-// It opens by itself once per ticket; /quorum-panel opens it by hand. Colors are theme keys, so the
+// It opens by itself once per ticket; /quorum-panel opens it by hand, on the terminal's own background. Colors are theme keys, so the
 // pane follows each person's theme. On an epic it lists the epic's tickets, read from their sibling
 // subject directories, with what each ticket's background session waits for and how to open it.
 
@@ -223,7 +223,7 @@ async function refresh($: EngineInterface) {
 
   // Opens by itself once per ticket: closed by you, it stays closed.
   if (key && (await read($, autoOpened)) !== key) {
-    const r = await $.ui.open({ id: PANE, title: TITLE, columns: COLUMNS })
+    const r = await $.ui.open({ id: PANE, title: TITLE, columns: COLUMNS, backgroundColor: 'transparent' })
     if (r.isPlaced) await update($, autoOpened, () => key)
   }
 }
@@ -238,7 +238,7 @@ export const register: Register = on => {
 
   on('command.run', { command: 'quorum-panel' }, async $ => {
     await refresh($).catch(() => undefined)
-    const r = await $.ui.open({ id: PANE, title: TITLE, columns: COLUMNS, focus: true })
+    const r = await $.ui.open({ id: PANE, title: TITLE, columns: COLUMNS, backgroundColor: 'transparent', focus: true })
     const { key } = await read($, snapshot)
     if (!r.isPlaced) return { text: 'The pane waits for a wider window.' }
     return { text: key ? `Pane of ${key} open.` : 'Pane open. No ticket is attached to this session yet.' }
