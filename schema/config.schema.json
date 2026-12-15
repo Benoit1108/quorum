@@ -423,6 +423,13 @@
             ]
           },
           "description": "Project-specific git refusals on top of the core rules."
+        },
+        "askTools": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "MCP tool names (regular expressions, case insensitive) that always ask the user before running: tracker writes by default. [] turns it off."
         }
       }
     },

@@ -27,6 +27,7 @@ tracker:
 
 guards:
   forbid: [stash-untracked]   # optional, project-specific refusals
+  # askTools: []              # MCP tools that always ask first; default: tracker writes (Jira, Linear, GitHub issues)
 
 commit:
   format: "<type>(<scope>): <subject>"

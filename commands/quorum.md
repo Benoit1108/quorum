@@ -233,6 +233,8 @@ When human reviewers comment on the merge request. Resumable: read the archive, 
 ## Guardrails
 
 - Two checkpoints, never bypassed; anything sent outside (tracker, forge) on agreement.
+  A hook makes every tracker write ask the user (`guards.askTools`): send it once agreed, in the
+  words agreed, or the prompt shows something else than what the user said yes to.
 - No phase starts on an unverified report.
 - No CI job re-run without a go; no tool attribution; the project's `guards.forbid` respected.
 - A role that leaves its role (a reviewer who edits or runs code, a developer who commits or touches
