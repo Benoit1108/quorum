@@ -132,7 +132,8 @@ Left to measure on the first real epic: the cost of one session per ticket.
 
 ## Findings from the first real epic (2026-12-07)
 
-Two relay failures, both seen several times on one epic. To fix before the phase is called done.
+Two relay failures, both seen several times on one epic. Both addressed in 27bb5eb (2026-12-08), see
+*Status* below.
 
 1. **The idle notice misses questions.** A ticket session that writes its question and, in the
    same turn, keeps roles running in parallel never goes idle, so `notify_when_idle` never fires and
@@ -154,3 +155,20 @@ Also seen: a ticket session that ends its turn right after opening the merge req
 pipeline result, `summary.md` and `close`; the epic lead had to send it back. And repeated idle
 notices for the same stop when re-subscribing to a session already idle: the lead should not
 re-subscribe in a loop but watch the journal or the pipeline instead.
+
+### Status (2026-12-15)
+
+1. Idle notice: **fixed**. The epic lead follows each ticket with `scripts/follow.py` under a Monitor
+   (`asks`, `blocked`, `waits for a permission`, `answered`, `closed`); the idle notice is only a
+   second signal (`commands/quorum.md`, *Follow it*).
+2. Unreachable session: **worked around**, cause still unknown. The ticket session never uses
+   AskUserQuestion and ends its turn after `QUESTION:`; when a send fails, the lead writes
+   `answer.md`, which the session reads at the start of every turn, and the user wakes it with
+   `claude attach`. Restarting the session with the answer in its prompt was not needed.
+3. Early end of turn: **fixed**, the ticket session follows the pipeline (30 minutes at most), writes
+   `summary.md` and closes before ending its turn.
+
+On the second real epic (2 tickets, 2026-12-11) no question was lost and no session was
+unreachable; the only relay stop was a permission prompt in a ticket session, answered with
+`claude attach`. Too small to call it settled: watch the next epic.
+
