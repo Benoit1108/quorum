@@ -24,6 +24,10 @@ LEFT, RIGHT = 69, 47           # chat width, panel width (one column of separato
 RGB = {"fg": (205, 217, 229), "muted": (118, 131, 144), "faint": (84, 94, 106), "line": (68, 76, 86),
        "blue": (83, 155, 245), "purple": (176, 131, 240), "amber": (218, 170, 63), "cyan": (57, 197, 207),
        "pink": (226, 117, 173), "green": (87, 171, 90), "red": (229, 83, 75), "claude": (217, 119, 87)}
+# Each role in its colour, as the panel draws it (panel/hooks/register.tsx, ROLE_COLORS).
+ROLE = {"analyst": "a371f7", "tester": "1b9fad", "backend": "4184e4", "frontend": "d2649f",
+        "reviewer": "c04fc4", "shipper": "7d8a99"}
+RGB.update({name: tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) for name, h in ROLE.items()})
 # agg theme: background, foreground, then the 16 ANSI colours (GitHub Dark Dimmed).
 THEME = ",".join(["22272e", "cdd9e5", "545d68", "f47067", "57ab5a", "c69026", "539bf5", "b083f0", "39c5cf",
                   "909dab", "636e7b", "ff938a", "6bc46d", "daaa3f", "6cb6ff", "dcbdfb", "56d4dd", "cdd9e5"])
@@ -78,7 +82,7 @@ class Demo:
     def panel(self) -> list[str]:
         out = []
         status = ("done", "green") if self.shipped else ("waiting", "amber") if self.waiting else ("running", "blue")
-        out.append(" " + c("purple", "◆ quorum", True) + c("muted", " · ") + c("fg", "DEMO-5", True)
+        out.append(" " + c("claude", "◆ quorum", True) + c("muted", " · ") + c("fg", "DEMO-5", True)
                    + " " * 12 + c(status[1], f"● {status[0]}"))
         out.append(" " + c("muted", "Export a reading list as Markdown"))
         bar = RIGHT - 16
@@ -94,8 +98,8 @@ class Demo:
             out.append("")
         out.append(" " + c("muted", "ROLES"))
         for name, state, note in self.roles[-6:]:
-            mark = {"run": c("blue", SPIN[self.tick % len(SPIN)]), "done": c("green", "✓"), "ko": c("red", "✗")}[state]
-            out.append(f" {mark} " + pad(c("fg" if state != "run" else "blue", name, state == "run"), 11)
+            mark = {"run": c(name, SPIN[self.tick % len(SPIN)]), "done": c("green", "✓"), "ko": c("red", "✗")}[state]
+            out.append(f" {mark} " + pad(c(name, name, state == "run"), 11)
                        + c("muted", note))
         out.append("")
         out.append(" " + c("muted", "CHECKS BY THE LEAD"))
@@ -207,7 +211,7 @@ def story() -> Demo:
     d.wait(1.4)
     d.role("tester", "done", "7 tests, all red")
     d.checks.append((True, "red first", "7 failed, as expected"))
-    d.say(c("fg", "tester ") + c("muted", "says: 7 tests, red"), "lead re-runs: " + c("green", "7 failed ✓") + " as expected")
+    d.say(c("tester", "tester ", True) + c("muted", "says: 7 tests, red"), "lead re-runs: " + c("green", "7 failed ✓") + " as expected")
     d.role("backend", "run", "C1-C3")
     d.role("frontend", "run", "C4")
     d.working = "backend · frontend · until the tests pass"
@@ -218,7 +222,7 @@ def story() -> Demo:
     d.checks.append((True, "unit + api", "7/7"))
     d.checks.append((True, "types · lint", "clean"))
     d.journal.append("lead: re-ran tests, types, lint")
-    d.say(c("fg", "backend, frontend ") + c("muted", "say: tests pass"),
+    d.say(c("backend", "backend", True) + c("muted", ", ") + c("frontend", "frontend ", True) + c("muted", "say: tests pass"),
           "lead re-runs: " + c("green", "7/7 ✓") + " · types " + c("green", "✓") + " · lint " + c("green", "✓"))
     d.wait(1.0)
 
@@ -230,7 +234,7 @@ def story() -> Demo:
     d.working = None
     d.role("reviewer", "ko", "loop 1 · 1 remark")
     d.checks.append((False, "review loop 1", "C3 untested on a token"))
-    d.say(c("pink", "reviewer ", True) + c("fg", "· loop 1"),
+    d.say(c("reviewer", "reviewer ", True) + c("fg", "· loop 1"),
           c("red", "✗ ") + "C3: a shared token on a private list is not tested", "back to tester and backend")
     d.wait(1.2)
     d.role("reviewer", "run", "loop 2")
@@ -240,7 +244,7 @@ def story() -> Demo:
     d.role("reviewer", "done", "loop 2 · approved")
     d.checks.append((True, "review loop 2", "approved, 8/8"))
     d.journal.append("reviewer: approved at loop 2")
-    d.say(c("pink", "reviewer ", True) + c("fg", "· loop 2"), c("green", "✓ ") + "approved · lead re-runs: " + c("green", "8/8 ✓"))
+    d.say(c("reviewer", "reviewer ", True) + c("fg", "· loop 2"), c("green", "✓ ") + "approved · lead re-runs: " + c("green", "8/8 ✓"))
     d.wait(0.8)
 
     # Ship
