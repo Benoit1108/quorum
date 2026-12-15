@@ -7,24 +7,21 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-57ab5a?style=flat-square"></a>
-  <img alt="Claude Code plugin" src="https://img.shields.io/badge/Claude%20Code-plugin-b083f0?style=flat-square">
-  <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-539bf5?style=flat-square">
+  <a href="https://docs.claude.com/en/docs/claude-code/plugins"><img alt="Claude Code plugin" src="https://img.shields.io/badge/Claude%20Code-plugin-b083f0?style=flat-square"></a>
   <img alt="GitLab and GitHub" src="https://img.shields.io/badge/forge-GitLab%20%C2%B7%20GitHub-e275ad?style=flat-square">
   <img alt="Status: pre-release" src="https://img.shields.io/badge/status-pre--release-daaa3f?style=flat-square">
 </p>
 
 <p align="center">
-  <b>Nothing is accepted on the word of a single agent.</b><br>
-  quorum carries a ticket from refinement to a merge request with a team of Claude Code agents.<br>
-  Every report is a claim: the lead re-runs it before the next step, and you give your go twice.
+  <b>A team of Claude Code agents that takes a ticket to a merge request.</b><br>
+  The lead re-runs every test and check a role reports. You approve twice: the criteria, then the delivery.
 </p>
 
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#the-team">The team</a> ·
-  <a href="#epics">Epics</a> ·
-  <a href="#what-this-plugin-can-do-on-your-machine">Safety</a> ·
+  <a href="#safety-what-runs-on-your-machine">Safety</a> ·
   <a href="ROADMAP.md">Roadmap</a>
 </p>
 
@@ -38,77 +35,63 @@
 <table>
   <tr>
     <td width="50%" valign="top">
-      <h3>🔁 Every claim re-run</h3>
-      A role says the tests pass? The lead runs them. Static analysis clean? Run again. The diff does
-      what the criteria say? Read again. Nothing moves to the next phase on a report alone, and each
-      check lands in the journal.
+      <h3>Every claim re-run</h3>
+      Tests pass? The lead runs them again. Lint clean? Again. Nothing moves on a report alone, and
+      every check is journaled.
     </td>
     <td width="50%" valign="top">
-      <h3>✋ You decide twice</h3>
-      Checkpoint 1: the refined ticket and its numbered criteria. Checkpoint 2: the commits, the
-      merge request and what was left out. Anything that leaves your machine (push, merge request,
-      tracker comment) waits for your go.
+      <h3>You approve twice</h3>
+      First the numbered criteria, then the commits and the merge request draft. Nothing leaves your
+      machine without your go.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>🗂️ Everything on record</h3>
-      One folder per ticket: a schema-checked state, an append-only journal, every role's brief and
-      report. Stop, come back tomorrow, resume where it was. A panel beside the chat shows it live.
+      <h3>Everything on record</h3>
+      One folder per ticket: state, journal, every role's report. Stop today, resume tomorrow; a panel
+      beside the chat shows it live.
     </td>
     <td width="50%" valign="top">
-      <h3>🛡️ Guards, not promises</h3>
-      Hooks refuse a commit on a protected branch, a push without lease, a role that tries to commit,
-      a question nobody can see. Tracker writes always ask. Reviews are only ever left as drafts.
+      <h3>Guards, not promises</h3>
+      Hooks refuse a commit on a protected branch or a role that commits. Tracker writes always ask.
+      Reviews stay drafts.
     </td>
   </tr>
 </table>
 
 ## Quick start
 
-```sh
-# 1. install the team and its panel
-claude plugin install quorum --marketplace Benoit1108/quorum
+**1. Install** the team and its panel:
 
-# 2. describe your project once: forge, tracker, checks per zone of the code
-#    (start from config.example.yaml in this repository)
-$EDITOR <your project>/.quorum/config.yaml
+```sh
+claude plugin install quorum --marketplace Benoit1108/quorum
 ```
 
+**2. Describe your project** once (forge, tracker, checks per zone of the code): copy
+[`config.example.yaml`](config.example.yaml) to `.quorum/config.yaml` in your project and fill it in.
+
+**3. Run a ticket**, in Claude Code from your project:
+
 ```text
-# 3. in Claude Code, from your project: check the setup, then run a ticket
 /quorum-doctor
 /quorum ACME-123
 ```
 
-The first session start installs quorum's two Python libraries in its own folder; nothing touches
-your system Python. See [Requirements](#requirements) and [Configure a project](#configure-a-project).
-
 ## How it works
 
-```mermaid
-flowchart LR
-    ticket([ticket]):::edge --> frame
-    frame[frame<br/><sub>real state · frozen base</sub>]:::lead --> refine
-    refine[refine<br/><sub>analyst</sub>]:::role --> go1{{✋ your go<br/><sub>criteria</sub>}}:::you
-    go1 --> build[build<br/><sub>tester, red first<br/>backend · frontend<br/>ux · a11y · security</sub>]:::role
-    build --> review[review<br/><sub>reviewer, 2 loops max</sub>]:::role
-    review --> go2{{✋ your go<br/><sub>delivery</sub>}}:::you
-    go2 --> ship[ship<br/><sub>commits · MR · pipeline</sub>]:::lead
-    ship --> mr([merge request]):::done
-    mr -. human review .-> rework[rework<br/><sub>fixups · draft answers</sub>]:::role
-    rework -.-> mr
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/flow-dark.svg">
+    <img alt="How quorum works. Refine: the lead frames the ticket, the analyst refines it into numbered criteria, you give your go. Deliver: the tester writes failing tests first, backend and frontend build, the reviewer reviews, you give your go, the lead ships the merge request. Human review comes back as rework. The lead re-runs the claims of every step." src="docs/assets/flow-light.svg" width="100%">
+  </picture>
+</p>
 
-    classDef edge fill:#768390,stroke:#768390,color:#fff
-    classDef lead fill:#539bf5,stroke:#539bf5,color:#fff
-    classDef role fill:#b083f0,stroke:#b083f0,color:#fff
-    classDef you fill:#daaa3f,stroke:#daaa3f,color:#1f2328
-    classDef done fill:#57ab5a,stroke:#57ab5a,color:#fff
-```
+A role that reports green tests with red ones, edits files outside its brief or leaves its role is
+sent back, and the journal says so.
 
-**After every role, the lead re-runs what the role claims and records it.** A role that reports
-green tests with red ones, edits files outside its brief or leaves its role is sent back, and the
-journal says so.
+<details>
+<summary><b>Under the hood</b>: command, roles, skills, hooks, archive, panel, adapters</summary>
+<br>
 
 | Layer | Form | What it does |
 | --- | --- | --- |
@@ -121,31 +104,42 @@ journal says so.
 | Adapters | `scripts/forge_cli.py` | GitLab and GitHub behind one interface that never publishes a review |
 | Project pack | your files, outside this repository | configuration, guides, rules, decisions, per-role addenda |
 
-This repository holds no host, no project key, no token and nobody's name: everything that identifies
-a project lives in its pack.
+</details>
 
 ## The team
 
-| | Role | Model | Job |
-| --- | --- | --- | --- |
-| 🔎 | `analyst` | Opus | reads the ticket, its history, the code and your guides; prepares the refinement, then checks the refined ticket has nothing left open |
-| 🧪 | `tester` | Opus | writes the tests from the criteria **before** the code (red first), runs the suites the CI skips, drives a browser for visual criteria |
-| ⚙️ | `backend` | Opus | implements until the tests pass, existing pattern first, static analysis clean |
-| 🎨 | `frontend` | Opus | builds the screen once the API contract is frozen, regenerates the types |
-| 🧭 | `ux` | Sonnet | states, wording and journeys against the design system |
-| ♿ | `a11y` | Sonnet | keyboard, focus, names, contrast, announcements |
-| 🔐 | `security` | Opus | tenant isolation, symmetric permissions, uploads, secrets, each point proven in the code |
-| 👀 | `reviewer` | Opus | reviews the diff without the developer's context, against your rules and the remarks that keep coming back in human review |
-| 📦 | `shipper` | Sonnet | final checks, a plan of atomic commits, the merge request draft |
+| Step | Role | Job |
+| --- | --- | --- |
+| **Refine** | `analyst` | refines the ticket into numbered, testable criteria |
+| **Build** | `tester` | writes failing tests from the criteria, before the code |
+| | `backend` | implements until the tests pass, existing patterns first |
+| | `frontend` | builds the screen once the API contract is frozen |
+| **Check** | `ux` | states, wording and journeys against the design system |
+| | `a11y` | keyboard, focus, names, contrast |
+| | `security` | tenant isolation, permissions, uploads, each point proven |
+| | `reviewer` | reviews the diff cold, against your rules |
+| **Ship** | `shipper` | atomic commits and the merge request draft |
 
 The lead is your own session, on the strongest model available: it checks the others' work. Models
-are set per role in the project's configuration.
+are set per role in the project's configuration (default: Opus, Sonnet for `ux`, `a11y` and
+`shipper`).
 
-## Epics
+## Use
 
 ```text
-/quorum ACME-100
+/quorum ACME-123            run the team on a ticket
+/quorum ACME-100            run a whole epic, ticket after ticket
+/quorum ACME-123 rework     handle the human review of its merge request
+/quorum-panel               reopen the panel
+/quorum-doctor              check the setup
 ```
+
+The skills also work on their own: open a merge request (`mr`), see the branch chain (`chain`),
+diagnose a red pipeline (`pipeline`), rebase all your branches (`rebase`), review someone else's
+merge request (`review`), handle the feedback on yours (`rework`). On a ticket quorum knows, `rework`
+journals itself in the ticket's archive, wherever it is run from.
+
+### Epics
 
 The lead lists the epic's tickets and you choose the order. The whole epic is refined first, with
 checkpoint 1 for each ticket. Then each ticket runs to its merge request in its own background
@@ -166,35 +160,6 @@ is in `permissions.allow` of `~/.claude/settings.json`.
 
 </details>
 
-## Use
-
-```text
-/quorum ACME-123            run the team on a ticket
-/quorum ACME-100            run a whole epic, ticket after ticket
-/quorum ACME-123 rework     handle the human review of its merge request
-/quorum-panel               reopen the panel
-/quorum-doctor              check the setup
-```
-
-The skills also work on their own: open a merge request (`mr`), see the branch chain (`chain`),
-diagnose a red pipeline (`pipeline`), rebase all your branches (`rebase`), review someone else's
-merge request (`review`), handle the feedback on yours (`rework`). On a ticket quorum knows, `rework`
-journals itself in the ticket's archive, wherever it is run from.
-
-```sh
-python3 scripts/tokens.py ACME-123   # tokens spent on a ticket, per role, from the local transcripts
-```
-
-## Requirements
-
-- Claude Code with plugin support; the panel needs a version with mods (everything else works
-  without it).
-- Python 3.11+ with pip. quorum installs its two libraries (PyYAML, jsonschema) itself, once, at the
-  first session start, in `~/.local/share/quorum/pylib`.
-- `git`, and the CLI of your forge, authenticated: `glab` for GitLab, `gh` for GitHub.
-- Optional: `notify-send` for desktop notifications; `npx` and `codium`/`code` for the guides'
-  preview style; `npx` for browser checks (Playwright).
-
 ## Configure a project
 
 <details>
@@ -211,8 +176,8 @@ quorum looks for the configuration of the directory you work in, first match win
 Start from [`config.example.yaml`](config.example.yaml); the schema
 [`schema/config.schema.json`](schema/config.schema.json) documents every key. Then, from the project:
 
-```sh
-python3 ~/code/quorum/scripts/doctor.py      # or /quorum-doctor in a session
+```text
+/quorum-doctor
 ```
 
 It checks the configuration, the archive, the forge login, the commands, the knowledge folders, the
@@ -230,9 +195,12 @@ A pack usually holds:
 [`knowledge/METHOD.md`](knowledge/METHOD.md) says how to write the guides; `knowledge/templates/`
 holds a module guide, a mechanism guide and a rule.
 
+This repository holds no host, no project key, no token and nobody's name: everything that
+identifies a project lives in its pack.
+
 </details>
 
-## What this plugin can do on your machine
+## Safety: what runs on your machine
 
 Read this before installing. A plugin runs with your permissions.
 
@@ -275,6 +243,16 @@ Read this before installing. A plugin runs with your permissions.
 
 </details>
 
+## Requirements
+
+- Claude Code with plugin support; the panel needs a version with mods (everything else works
+  without it).
+- Python 3.11+ with pip. quorum installs its two libraries (PyYAML, jsonschema) itself, once, at the
+  first session start, in `~/.local/share/quorum/pylib`.
+- `git`, and the CLI of your forge, authenticated: `glab` for GitLab, `gh` for GitHub.
+- Optional: `notify-send` for desktop notifications; `npx` and `codium`/`code` for the guides'
+  preview style; `npx` for browser checks (Playwright).
+
 ## Develop
 
 ```sh
@@ -283,6 +261,8 @@ claude plugin test panel                    # the panel's tests
 python3 scripts/build-agents.py             # agents/ is built from roles/ (CI checks it)
 python3 docs/assets/banner.py               # the README banner, light and dark
 python3 docs/assets/demo.py --gif           # the README demo (agg and gifsicle)
+python3 docs/assets/flow.py                 # the How it works diagram, light and dark
+python3 scripts/tokens.py ACME-123          # tokens spent on a ticket, per role
 scripts/leak-guard.sh                       # nothing from a real project may enter the repository
 ```
 
@@ -293,8 +273,7 @@ Enable the git hooks with `git config core.hooksPath .githooks`.
 
 ## Status
 
-Phases 0 to 4 and 6 (epics) of the [roadmap](ROADMAP.md) are built. The team is being proven on two
-real projects before a first public release.
+The team is in daily use; a first public release follows phase 5 of the [roadmap](ROADMAP.md).
 
 ## License
 

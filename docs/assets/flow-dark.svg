@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="440" viewBox="0 0 960 440" role="img" aria-label="How quorum works: frame, refine by the analyst, your go on the criteria, build with tester first, review, your go on the delivery, ship, merge request; human review comes back as rework. The lead re-runs the claims of every role.">
+<style>
+text{font-family:ui-sans-serif,-apple-system,'Segoe UI','Helvetica Neue',Arial,sans-serif}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.title{font-size:19px;font-weight:700;fill:#cdd9e5}
+.sub{font-size:13.5px;fill:#768390}
+.kind{font-size:11px;font-weight:700;letter-spacing:1.4px}
+.pill{font-size:14px;font-weight:600;fill:#cdd9e5}
+.note{font-size:13.5px;fill:#768390}
+@keyframes flow{to{stroke-dashoffset:-24}}
+.arrow{fill:none;stroke:#768390;stroke-width:2;stroke-dasharray:6 6;animation:flow 1.6s linear infinite}
+.rework{fill:none;stroke:#57ab5a;stroke-width:2;stroke-dasharray:3 6;animation:flow 2.4s linear infinite}
+@media (prefers-reduced-motion:reduce){.arrow,.rework{animation:none}}
+</style>
+<defs>
+<marker id="head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#768390"/></marker>
+<marker id="headg" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#57ab5a"/></marker>
+</defs>
+<rect x="0.5" y="0.5" width="959" height="439" rx="16" fill="#22272e" stroke="#444c56"/>
+<text class="kind" x="24" y="32" fill="#768390">1 · REFINE THE TICKET</text>
+<text class="kind" x="24" y="226" fill="#768390">2 · DELIVER IT</text>
+<rect x="24" y="80" width="98" height="40" rx="20" fill="#2d333b" stroke="#444c56" stroke-width="1.5"/>
+<text class="pill mono" x="73" y="105" text-anchor="middle">ticket</text>
+<path class="arrow" d="M124 100 H146" marker-end="url(#head)"/>
+<rect x="150" y="50" width="186" height="100" rx="12" fill="#2d333b" stroke="#444c56" stroke-width="1.5"/>
+<rect x="151" y="51" width="5" height="98" rx="2.5" fill="#539bf5"/>
+<text class="kind" x="168" y="72" fill="#539bf5">LEAD</text>
+<text class="title" x="168" y="95">Frame</text>
+<text class="sub" x="168" y="116">real state of the code</text>
+<text class="sub" x="168" y="133">frozen base, scope</text>
+<rect x="366" y="50" width="186" height="100" rx="12" fill="#2d333b" stroke="#444c56" stroke-width="1.5"/>
+<rect x="367" y="51" width="5" height="98" rx="2.5" fill="#b083f0"/>
+<text class="kind" x="384" y="72" fill="#b083f0">ROLES</text>
+<text class="title" x="384" y="95">Refine</text>
+<text class="sub" x="384" y="116">analyst: questions,</text>
+<text class="sub" x="384" y="133">numbered criteria</text>
+<circle cx="532" cy="70" r="11" fill="#22272e" stroke="#57ab5a" stroke-width="1.5"/>
+<text x="532" y="75" text-anchor="middle" font-size="14" font-weight="700" fill="#57ab5a">↺</text>
+<rect x="582" y="50" width="186" height="100" rx="12" fill="#2d333b" stroke="#444c56" stroke-width="1.5"/>
+<rect x="583" y="51" width="5" height="98" rx="2.5" fill="#daaa3f"/>
+<text class="kind" x="600" y="72" fill="#daaa3f">YOU</text>
+<text class="title" x="600" y="95">Your go</text>
+<text class="sub" x="600" y="116">checkpoint 1:</text>
+<text class="sub" x="600" y="133">the criteria</text>
+<rect x="24" y="240" width="206" height="112" rx="12" fill="#2d333b" stroke="#444c56" stroke-width="1.5"/>
+<rect x="25" y="241" width="5" height="110" rx="2.5" fill="#b083f0"/>
+<text class="kind" x="42" y="262" fill="#b083f0">ROLES</text>
+<text class="title" x="42" y="285">Build</text>
+<text class="sub" x="42" y="306">tester first: red tests</text>
+<text class="sub" x="42" y="323">backend · frontend</text>
+<text class="sub" x="42" y="340">ux · a11y · security</text>
+<circle cx="210" cy="260" r="11" fill="#22272e" stroke="#57ab5a" stroke-width="1.5"/>
+<text x="210" y="265" text-anchor="middle" font-size="14" font-weight="700" fill="#57ab5a">↺</text>
+<rect x="258" y="240" width="170" height="112" rx="12" fill="#2d333b" stroke="#444c56" stroke-width="1.5"/>
+<rect x="259" y="241" width="5" height="110" rx="2.5" fill="#b083f0"/>
+<text class="kind" x="276" y="262" fill="#b083f0">ROLES</text>
+<text class="title" x="276" y="285">Review</text>
+<text class="sub" x="276" y="306">reviewer without</text>
+<text class="sub" x="276" y="323">the dev's context,</text>
+<text class="sub" x="276" y="340">2 loops at most</text>
+<circle cx="408" cy="260" r="11" fill="#22272e" stroke="#57ab5a" stroke-width="1.5"/>
+<text x="408" y="265" text-anchor="middle" font-size="14" font-weight="700" fill="#57ab5a">↺</text>
+<rect x="456" y="240" width="170" height="112" rx="12" fill="#2d333b" stroke="#444c56" stroke-width="1.5"/>
+<rect x="457" y="241" width="5" height="110" rx="2.5" fill="#daaa3f"/>
+<text class="kind" x="474" y="262" fill="#daaa3f">YOU</text>
+<text class="title" x="474" y="285">Your go</text>
+<text class="sub" x="474" y="306">checkpoint 2:</text>
+<text class="sub" x="474" y="323">commits, MR draft</text>
+<rect x="654" y="240" width="170" height="112" rx="12" fill="#2d333b" stroke="#444c56" stroke-width="1.5"/>
+<rect x="655" y="241" width="5" height="110" rx="2.5" fill="#539bf5"/>
+<text class="kind" x="672" y="262" fill="#539bf5">LEAD</text>
+<text class="title" x="672" y="285">Ship</text>
+<text class="sub" x="672" y="306">commits, push,</text>
+<text class="sub" x="672" y="323">merge request,</text>
+<text class="sub" x="672" y="340">pipeline followed</text>
+<circle cx="804" cy="260" r="11" fill="#22272e" stroke="#57ab5a" stroke-width="1.5"/>
+<text x="804" y="265" text-anchor="middle" font-size="14" font-weight="700" fill="#57ab5a">↺</text>
+<path class="arrow" d="M338 100 H362" marker-end="url(#head)"/>
+<path class="arrow" d="M554 100 H578" marker-end="url(#head)"/>
+<path class="arrow" d="M675 152 V186 Q675 196 665 196 H206 Q196 196 196 206 V236" marker-end="url(#head)"/>
+<path class="arrow" d="M232 296 H254" marker-end="url(#head)"/>
+<path class="arrow" d="M430 296 H452" marker-end="url(#head)"/>
+<path class="arrow" d="M628 296 H650" marker-end="url(#head)"/>
+<path class="arrow" d="M826 296 H846" marker-end="url(#head)"/>
+<rect x="850" y="276" width="88" height="40" rx="20" fill="#57ab5a"/>
+<text x="894" y="301" text-anchor="middle" font-size="14" font-weight="700" fill="#22272e" class="mono">MR</text>
+<path class="rework" d="M894 318 V382 Q894 392 884 392 H749 Q739 392 739 382 V356" marker-end="url(#headg)"/>
+<text class="note" x="884" y="420" text-anchor="end"><tspan fill="#57ab5a" font-weight="700">rework</tspan>  human review threads → fixups and draft answers</text>
+<circle cx="811" cy="83" r="11" fill="#22272e" stroke="#57ab5a" stroke-width="1.5"/>
+<text x="811" y="88" text-anchor="middle" font-size="14" font-weight="700" fill="#57ab5a">↺</text>
+<text class="note" x="830" y="81">the lead re-runs</text>
+<text class="note" x="830" y="99">what the step claims</text>
+<text class="note" x="830" y="117">before the next one</text>
+</svg>

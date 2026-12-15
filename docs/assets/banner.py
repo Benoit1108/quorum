@@ -75,7 +75,8 @@ def svg(theme: str) -> str:
            f'<stop offset="1" stop-color="{t["green"]}"/></linearGradient>',
            "</defs>",
            f'<rect width="{W}" height="{H}" rx="18" fill="{t["bg"]}"/>',
-           f'<rect width="{W}" height="{H}" rx="18" fill="url(#glow)"/>']
+           f'<rect width="{W}" height="{H}" rx="18" fill="url(#glow)"/>',
+           f'<rect x="0.5" y="0.5" width="{W - 1}" height="{H - 1}" rx="18" fill="none" stroke="{t["line"]}"/>']
 
     # Logo: six members around a centre that ticks when the ticket ships.
     cx, cy, ring = 140, 132, 54

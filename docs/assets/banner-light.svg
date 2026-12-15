@@ -6,6 +6,7 @@
 </defs>
 <rect width="1280" height="320" rx="18" fill="#ffffff"/>
 <rect width="1280" height="320" rx="18" fill="url(#glow)"/>
+<rect x="0.5" y="0.5" width="1279" height="319" rx="18" fill="none" stroke="#d1d9e0"/>
 <circle cx="140" cy="132" r="54" fill="none" stroke="#d1d9e0" stroke-width="2" stroke-dasharray="3 7"/>
 <circle class="d0" cx="140.0" cy="78.0" r="9" fill="#0969da"/>
 <circle class="d1" cx="186.8" cy="105.0" r="9" fill="#8250df"/>
