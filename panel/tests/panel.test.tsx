@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { SPIN, analyse, archiveCall, card, child, clamp, colorOf, items, journalLabel, lost, parse, shortKey, verdict, withoutKey, words, wrap } from '../hooks/register'
+import { SPIN, analyse, archiveCall, card, child, clamp, colorOf, items, journalLabel, lost, modelName, parse, shortKey, verdict, withoutKey, words, wrap } from '../hooks/register'
 
 const PANE = {
   plugin: 'quorum-panel',
@@ -266,17 +266,6 @@ test('a group holding the lead\'s archive calls unfolds into rows', async ($, on
   await ui.unmount()
 })
 
-test('roles launched together unfold, each into its own row', async ($, on) => {
-  on('state.get', () => ({ value: { value: undefined, version: 0 } }))
-  let seen: boolean | undefined
-  on('ui.render', { component: 'ToolGroup' }, (t, e: any) => { seen = e.props.isExpanded; const { Text } = t.ui.resolve(e); return <Text>group</Text> })
-  const ui = await $.ui.mount({ plugin: 'quorum-panel', component: 'ToolGroup', requestId: 'g2', surface: 'terminal',
-    props: { calls: [{ tool: 'Agent', input: { subagent_type: 'quorum:backend', description: 'Build C1-C3' }, isRunning: true },
-      { tool: 'Agent', input: { subagent_type: 'quorum:frontend', description: 'Build C4' }, isRunning: true }], isActive: true, isExpanded: false } } as any)
-  expect(seen).toBe(true)
-  await ui.unmount()
-})
-
 test('a running role turns like Claude Code\'s spinner in the pane', async ($, on) => {
   on('state.get', (_, e: any) => {
     if (e.key === 'snapshot') return { value: { value: { shape: 'snapshot-2', value: { dir: '/a/subjects/ACME-1', key: 'ACME-1', events: JOURNAL, at: Date.parse('2026-11-17T10:21:00+01:00'), epic: null } }, version: 1 } }
@@ -331,6 +320,7 @@ test('checks take one line each and fold to a count', async ($, on) => {
 test('chat rows: the key reads #n, the session key leaves descriptions, a checkpoint lists its items', async ($, on) => {
   expect(shortKey('42')).toBe('#42')
   expect(shortKey('ACME-1')).toBe('ACME-1')
+  expect([modelName('claude-haiku-5-5'), modelName('claude-haiku-4-5-20251001'), modelName('opus')]).toEqual(['Haiku 5.5', 'Haiku 4.5', 'opus'])
   expect(withoutKey('Refine #42', '42')).toBe('Refine')
   expect(withoutKey('Tests for #42', '42')).toBe('Tests')
   expect(withoutKey('Review ACME-1, loop 2', 'ACME-1')).toBe('Review, loop 2')

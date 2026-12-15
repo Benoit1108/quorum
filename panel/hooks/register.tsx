@@ -32,8 +32,9 @@ const colors = atom({ plugin: 'quorum-panel', key: 'colors' } as const, {} as Re
 const spinFrame = atom({ plugin: 'quorum-panel', key: 'frame' } as const, 0, { shape: 'frame-1' })
 const motion = atom({ plugin: 'quorum-panel', key: 'motion' } as const, true, { shape: 'motion-1' })
 
-// `faint` is for decoration only (a bar's track): it fades out on dark themes. Anything that informs is `dim` at least.
-const C = { text: 'text', dim: 'subtle', faint: 'inactive', running: 'suggestion', done: 'success', waiting: 'warning', blocked: 'error', lead: 'claude' } as const
+// Of the two greys, `subtle` is the fainter one, on dark and light themes: decoration only (a bar's track).
+// Anything that informs is `dim` (`inactive`) at least.
+const C = { text: 'text', dim: 'inactive', faint: 'subtle', running: 'suggestion', done: 'success', waiting: 'warning', blocked: 'error', lead: 'claude' } as const
 
 /** Journal phases and their short labels (8 characters at most). */
 export const PHASES: [string, string][] = [
@@ -156,6 +157,12 @@ export function withoutKey(description: string, key: string | null): string {
   if (!key) return description
   const k = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   return description.replace(new RegExp(`\\s*(for |on )?#?${k}\\b`, 'g'), '').replace(/\s+([,·])/g, '$1').trim() || description
+}
+
+/** `claude-haiku-5-5` reads Haiku 5.5, as Claude Code names it; anything else as it is. */
+export function modelName(id: string): string {
+  const m = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?(?:\[.*\])?$/.exec(id)
+  return m ? `${m[1]![0]!.toUpperCase()}${m[1]!.slice(1)} ${m[2]}${m[3] ? `.${m[3]}` : ''}` : id
 }
 
 /** The `--item` lines of an archive call: what a checkpoint asks to approve. */
@@ -337,7 +344,7 @@ export const register: Register = on => {
       const badge = p.isRunning || failed ? null : verdict(done?.verdict)
       // The session's own ticket key says nothing on its rows: `Refine #42` reads `Refine`.
       const description = withoutKey(String(p.input?.description ?? ''), key)
-      const model = String(p.output?.resolvedModel ?? p.input?.model ?? started?.model ?? '')
+      const model = modelName(String(p.output?.resolvedModel ?? p.input?.model ?? started?.model ?? ''))
       const bullet = failed ? C.blocked : colorOf(role, custom)
       const note = done?.note && !p.isRunning ? firstSentence(done.note) : ''
       return (
@@ -428,9 +435,8 @@ export const register: Register = on => {
 
   // A group of shell calls holding the lead's archive calls draws each call, so the rows above show.
   on('ui.render', { component: 'ToolGroup' }, async ($, e, next) => {
-    // Roles launched together too: each draws as its own row, in its colour.
-    const mine = e.props.calls.some(c => (c.tool === 'Bash' && archiveCall(String((c.input as any)?.command ?? '')))
-      || ((c.tool === 'Agent' || c.tool === 'Task') && String((c.input as any)?.subagent_type ?? '').startsWith('quorum:')))
+    // Roles launched in one message are drawn by the engine as one group no hook sees: they keep its look.
+    const mine = e.props.calls.some(c => c.tool === 'Bash' && archiveCall(String((c.input as any)?.command ?? '')))
     return mine && !e.props.isExpanded ? next({ ...e, props: { ...e.props, isExpanded: true } }) : next(e)
   })
 
@@ -547,7 +553,7 @@ export const register: Register = on => {
               const gone = isLost(r)
               const live = !!held?.has(r.id)
               const t = r.running && !gone ? span(nowS - r.start) : r.duration != null ? span(r.duration) : ''
-              const right = cut([r.model, t].filter(Boolean).join(' · ') + (live ? ' ↗' : ''), Math.max(6, Math.floor(W / 3)))
+              const right = cut([modelName(r.model), t].filter(Boolean).join(' · ') + (live ? ' ↗' : ''), Math.max(6, Math.floor(W / 3)))
               const name = cut(names[i] ?? r.name, nameWidth)
               const room = W - 2 - nameWidth - 1 - right.length - 1
               const summary = gone ? 'ended with no report' : r.running ? held?.get(r.id)?.description || 'running…' : firstSentence(r.note) || 'no summary'

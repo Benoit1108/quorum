@@ -4,7 +4,9 @@
 > Checked since: journal times are local (`archive.py` writes `astimezone()`), not an issue.
 >
 > **Done 2026-12-15**, every point below, with these choices:
-> - 3: section headers stay `subtle` bold; `inactive` only draws the bars' track.
+> - 3: the review had the two greys the wrong way round, seen on a recording: `subtle` is the fainter one.
+>   Text that informs is `inactive`; `subtle` only draws the bars' track.
+> - Roles launched in one message ("2 background agents launched") keep the engine's look: no hook sees that group.
 > - 5: a role is lost when the ticket closed, or Claude Code ended it or no longer holds it after 2 minutes
 >   (`LOST_S`); unknown when the agent list cannot be read.
 > - 6: roles on violet, cyan, blue, pink, magenta, indigo, teal, brown and slate, none on green, amber, red
