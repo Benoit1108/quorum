@@ -1,6 +1,6 @@
 # Epics
 
-Status: built 2026-12-02 (archive, command, hook, panel, doctor); waits for its first real epic.
+Status: built 2026-12-02 (archive, command, hook, panel, doctor); two real epics run since, see *Status (2026-12-15)*.
 
 `/quorum ACME-100` on an epic: the team finds its tickets, you choose their order, the whole epic is
 refined, then every ticket runs to its merge request one after the other, each in its own session,
