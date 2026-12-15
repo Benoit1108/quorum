@@ -41,6 +41,10 @@ frozen base. If the checkout is on another branch than the base, read the base w
 - **Business questions**: the meaning of each filter and edge case (empty list, unknown value,
   permissions by profile). Data the application, a migration or an import can really produce; a
   state reachable only by editing the storage by hand is not an edge case to specify.
+- **Values handed from one side to the other** (a widget to a list, a link to a filter, a front to an
+  endpoint): what the sender can send against what the receiver resolves it with. A value the
+  sender offers (every configured one) that the receiver's source may lack (only those in use, only
+  those visible) is a criterion of its own: what the user sees then.
 - **Impacts**: modules, tables, generated contracts, feature flags, heavy migrations, branch chain.
 - **Specialists to plan**: `ux` (screen), `a11y` (interactive component), `security` (permissions,
   tenant isolation, sensitive data, upload), each with the reason.
