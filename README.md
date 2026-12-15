@@ -28,7 +28,10 @@
   <a href="ROADMAP.md">Roadmap</a>
 </p>
 
-<!-- DEMO: docs/assets/demo.gif, recorded from docs/assets/demo.tape (see docs/assets/README.md) -->
+<p align="center">
+  <img alt="A simulated quorum session: the analyst refines, you approve the criteria, tester, backend and frontend build, the lead re-runs every check, the reviewer sends one remark back, you approve the delivery, the merge request opens" src="docs/assets/demo.gif" width="100%">
+  <br><sub>A simulated session, 25 seconds: the chat on the left, the panel on the right.</sub>
+</p>
 
 ## Why quorum
 
@@ -279,6 +282,7 @@ python3 -m unittest discover -s tests       # unit and end-to-end tests of scrip
 claude plugin test panel                    # the panel's tests
 python3 scripts/build-agents.py             # agents/ is built from roles/ (CI checks it)
 python3 docs/assets/banner.py               # the README banner, light and dark
+python3 docs/assets/demo.py --gif           # the README demo (agg and gifsicle)
 scripts/leak-guard.sh                       # nothing from a real project may enter the repository
 ```
 
