@@ -17,8 +17,6 @@ Ideas borrowed from other Claude Code plugins, each kept where it fits quorum's 
   boundary tests for the tester; a table of reasons that are not reasons for every role.
 - **`scripts/metrics.py`**: per ticket, the lead's failed checks, work sent back, review loops and the
   user's answers, to compare the team before and after a change.
-- Archive: the merge request has its own field (`set --mr`); `--link` only takes `<kind>:<KEY>`.
-- Doctor: a zone root that does not exist is reported instead of crashing.
 
 ## 1.0.0 — 2026-12-15
 
@@ -54,4 +52,5 @@ November 2026, rework rounds and epics included.
 
 **Projects**
 - One YAML configuration per project, validated by a schema; `/quorum-doctor` says what to fix.
+- The archive keeps the merge request in its own field (`set --mr`); `--link` only takes `<kind>:<KEY>`.
 - A knowledge layer: guide templates, a path verifier, rules synced into the project.
