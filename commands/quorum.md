@@ -94,6 +94,16 @@ with the real output. Never fix it silently in its place, never round the result
 (`check … --ok` or `--ko`). A role that **refuses** a task or leaves its role: `blocked`, tell the
 user, and work around it (yourself or with another role) only with their agreement.
 
+**Sending work back**, for a failed check as for a review remark. Each round changes something;
+never run the same role on the same model with the same brief again:
+1. First time: continue **the same role** (`SendMessage` to its agent while it can be resumed, else a
+   new call) with the findings **word for word**: the command, its real output, the reviewer's remark
+   and its line. Never a paraphrase: the role fixes what it reads.
+2. Same point fails again: a **fresh** instance of the role, on the next model up (or the highest
+   effort if it already runs on the strongest), briefed with "a previous attempt failed twice on this
+   point: read its report" and the `steps/` paths of both reports, plus the outputs.
+3. Still failing: stop and show the user both reports and the outputs; the user decides.
+
 ## Questions to the user
 
 - A role's question about an **internal name** with no effect on contract, API, data or behaviour
@@ -191,8 +201,8 @@ permissions, uploads, files served or written; ux and a11y: screens).
 
 `reviewer` with the base, the key and the criteria. Its **blocking** and **to fix** remarks go back:
 those about a **test** (add, remove, strengthen) to `tester`, the others to the developer; then the
-reviewer reviews again: **two loops at most**. Beyond that, and for the **to discuss** ones, the user
-decides.
+reviewer reviews again: **two loops at most**, the second one with the escalation of *Sending work
+back*. Beyond that, and for the **to discuss** ones, the user decides.
 
 ## Phase ship (checkpoint 2)
 
