@@ -430,6 +430,20 @@
             "type": "string"
           },
           "description": "MCP tool names (regular expressions, case insensitive) that always ask the user before running: tracker writes by default. [] turns it off."
+        },
+        "protectedPaths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Globs (relative to the repository, ** for any depth) no quorum role may write: check configurations and baselines. Replaces the default list; [] turns it off."
+        },
+        "testPaths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Globs of test files: only the tester changes an existing one; other roles may add new files. Replaces the default list; [] turns it off."
         }
       }
     },

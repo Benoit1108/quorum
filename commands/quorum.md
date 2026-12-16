@@ -248,7 +248,10 @@ When human reviewers comment on the merge request. Resumable: read the archive, 
 - No phase starts on an unverified report.
 - No CI job re-run without a go; no tool attribution; the project's `guards.forbid` respected.
 - A role that leaves its role (a reviewer who edits or runs code, a developer who commits or touches
-  the tests): tell the user and undo what it did when it can be undone.
+  the tests): tell the user and undo what it did when it can be undone. A hook already refuses a role
+  writing a check configuration or baseline (`guards.protectedPaths`) and a role other than the tester
+  changing an existing test (`guards.testPaths`); when a role reports such a refusal, the decision is
+  yours or the user's, never the role's.
 - Summarise each phase in a few lines: the user must be able to follow without reading the full
   reports, but blocking remarks and questions are always shown in full.
 

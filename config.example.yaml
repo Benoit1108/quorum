@@ -28,6 +28,8 @@ tracker:
 guards:
   forbid: [stash-untracked]   # optional, project-specific refusals
   # askTools: []              # MCP tools that always ask first; default: tracker writes (Jira, Linear, GitHub issues)
+  # protectedPaths: []        # globs no role may write; default: linter, static analysis, formatter configs, baselines
+  # testPaths: ["api/tests/**", "web/**/*.spec.ts"]   # only the tester changes an existing test; default: common test layouts
 
 commit:
   format: "<type>(<scope>): <subject>"

@@ -212,6 +212,9 @@ Read this before installing. A plugin runs with your permissions.
   - before each shell command, `guard_git.py` reads the command and may **refuse** it (commit or push on
     a protected branch, force push without lease, amend during a rebase, tool attribution, a role that
     tries to commit or push); it never runs the command itself;
+  - before a role edits or writes a file, `guard_paths.py` may **refuse** it: no role changes a check
+    configuration or baseline (phpstan, linters, formatters), and only the tester changes an existing
+    test (`guards.protectedPaths`, `guards.testPaths`); the lead and you are never limited;
   - before each MCP tool call, `send_guard.py` makes any **tracker write ask you** (comment,
     transition, new or edited ticket on Jira, Linear or GitHub issues), whatever the permission mode;
     `guards.askTools` changes the list;

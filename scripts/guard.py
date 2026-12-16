@@ -76,3 +76,57 @@ def evaluate(command: str, ctx: Context) -> str | None:
         if re.search(r"\s(--force|-f)(\s|$)", push):
             return "push --force without protection: use --force-with-lease."
     return None
+
+
+# ── Path guard: what a role may write ─────────────────────────────────────────────────────────────
+# A role that weakens a linter or a baseline, or rewrites the tester's tests, is caught today only in
+# the lead's diff, after the fact. These rules refuse the write itself. They bind quorum roles only:
+# the lead and the user keep every right.
+
+PROTECTED_PATHS = [  # `guards.protectedPaths` replaces this list; [] turns it off
+    "**/phpstan*.neon*", "**/*baseline*.neon", "**/*baseline*.xml", "**/.php-cs-fixer*.php", "**/psalm*.xml",
+    "**/.eslintrc*", "**/eslint.config.*", "**/.prettierrc*", "**/prettier.config.*", "**/biome.json*",
+    "**/.stylelintrc*", "**/stylelint.config.*", "**/ruff.toml", "**/.rubocop*.yml",
+]
+TEST_PATHS = [  # `guards.testPaths` replaces this list; [] turns it off
+    "**/tests/**", "**/test/**", "**/__tests__/**", "**/e2e/**", "**/*.test.*", "**/*.spec.*", "**/*Test.php",
+    "**/test_*.py", "**/*_test.go",
+]
+TEST_OWNER = "tester"
+
+
+def glob_regex(pattern: str) -> re.Pattern:
+    """A glob over `/`-separated relative paths: `**/` any depth (zero included), `*` within a segment."""
+    out, i = "", 0
+    while i < len(pattern):
+        if pattern.startswith("**/", i):
+            out, i = out + "(?:.*/)?", i + 3
+        elif pattern.startswith("**", i):
+            out, i = out + ".*", i + 2
+        elif pattern[i] == "*":
+            out, i = out + "[^/]*", i + 1
+        elif pattern[i] == "?":
+            out, i = out + "[^/]", i + 1
+        else:
+            out, i = out + re.escape(pattern[i]), i + 1
+    return re.compile(out + r"\Z")
+
+
+def matches(path: str, patterns: list[str]) -> bool:
+    return any(glob_regex(p).match(path) for p in patterns)
+
+
+def evaluate_write(path: str, exists: bool, role: str | None, protected: list[str] | None = None,
+                   tests: list[str] | None = None) -> str | None:
+    """Return the refusal reason for a role writing `path` (relative to the repository), or None."""
+    if not role:
+        return None
+    protected = PROTECTED_PATHS if protected is None else protected
+    tests = TEST_PATHS if tests is None else tests
+    if matches(path, protected):
+        return (f"{path} configures a check (linter, static analysis, formatter, baseline): no role changes it. "
+                "Fix the code; if the rule itself is wrong, say so in your report and the lead asks the user.")
+    if role != TEST_OWNER and exists and matches(path, tests):
+        return (f"{path} is a test the tester owns: you may add a new test file, not change an existing one. "
+                "A test that looks wrong goes back in your report as an open question, with its output.")
+    return None
