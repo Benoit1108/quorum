@@ -9,7 +9,7 @@
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-57ab5a?style=flat-square"></a>
   <a href="https://docs.claude.com/en/docs/claude-code/plugins"><img alt="Claude Code plugin" src="https://img.shields.io/badge/Claude%20Code-plugin-b083f0?style=flat-square"></a>
   <img alt="GitLab and GitHub" src="https://img.shields.io/badge/forge-GitLab%20%C2%B7%20GitHub-e275ad?style=flat-square">
-  <a href="CHANGELOG.md"><img alt="Version 1.0.0" src="https://img.shields.io/badge/version-1.0.0-daaa3f?style=flat-square"></a>
+  <a href="CHANGELOG.md"><img alt="Version 1.1.0" src="https://img.shields.io/badge/version-1.1.0-daaa3f?style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -266,6 +266,7 @@ python3 docs/assets/banner.py               # the README banner, light and dark
 python3 docs/assets/demo.py --gif           # the README demo (agg and gifsicle)
 python3 docs/assets/flow.py                 # the How it works diagram, light and dark
 python3 scripts/tokens.py ACME-123          # tokens spent on a ticket, per role
+python3 scripts/metrics.py --since 2026-12-01  # per ticket: failed checks, work sent back, review loops, answers
 scripts/leak-guard.sh                       # nothing from a real project may enter the repository
 ```
 
@@ -276,7 +277,7 @@ Enable the git hooks with `git config core.hooksPath .githooks`.
 
 ## Status
 
-**1.0.0.** In daily use on real tickets, rework rounds and epics, with GitLab and Jira. The GitHub
+**1.1.0.** In daily use on real tickets, rework rounds and epics, with GitLab and Jira. The GitHub
 pull-request path is built and tested, and waits for its first real ticket ([roadmap](ROADMAP.md)).
 Changes: [CHANGELOG](CHANGELOG.md).
 

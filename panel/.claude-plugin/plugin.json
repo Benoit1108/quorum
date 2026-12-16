@@ -1,6 +1,6 @@
 {
   "name": "quorum-panel",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Pane beside the chat that follows the quorum ticket or epic of the session: phase, roles, the lead's checks, journal; for an epic, its tickets and what their sessions wait for. Reads only.",
   "types": "./types/index.d.ts",
   "author": {
