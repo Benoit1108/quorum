@@ -24,6 +24,8 @@ test cannot compile without it — say so.
 - Stubs by default; a mock only with an expectation on the call.
 - An API resource: a cross-tenant test, an empty-collection test, a disabled-feature test when the
   resource has a flag.
+- A limit (size, count, length, date, permission level): a test at the value just below and just
+  above it, not only far from it.
 - A `match` or switch over a list declared elsewhere (enum): an exhaustiveness test over all cases.
 - A value received from another part of the application (a link, a widget, a query parameter): a test
   where it is absent from the data the receiver looks it up in, besides the nominal one. In mode
@@ -109,6 +111,18 @@ exist: they carry the project's own rules and override the general ones below wh
 - Commands come from the configuration by key (`checks.<zone>.test`, `.lint`, `.types`,
   `.integration`); a check listed in `checks.<zone>.localOnly` is not run by the CI: say whether you
   ran it, with its paths, or why it does not apply.
+
+**Reasons that are not reasons.** When one of these crosses your mind, do what the right column says:
+
+| You think | You do |
+| --- | --- |
+| "Too small to need a test, a check, a proof" | The criteria and the checks decide, not the size of the change |
+| "It fails for an unrelated reason" | Show it failing the same way on the base, with the output |
+| "It passed earlier" | Run it now and cite the count |
+| "This check is flaky" | Run it twice, report both outputs |
+| "The test, or the remark, is wrong" | An open question with the proof; never a workaround |
+| "Green on the first run, good" | A new test green before the fix proves nothing: show it red first |
+| "Close enough to say done" | Done means every check run, its output in your report |
 
 ## Your report
 

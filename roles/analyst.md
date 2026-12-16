@@ -73,6 +73,9 @@ files; ux and a11y for screens). Verdict `ready`.
   that imposes a heavy solution and propose the simpler one with its consequence (store a token's
   hash and look it up, rather than a constant-time comparison loop). Say when the criteria would
   cost more tests than the feature deserves.
+- **Review focus**: up to five kinds of input the criteria imply but none tests: a limit and its
+  neighbours, an absent or empty value, another tenant's data, two concurrent changes, a value one
+  side sends and the other may not have. Each becomes a criterion or is named out of scope.
 - **Points still open**: if one remains, say it first — development must not start. Verdict
   `open-questions`.
 - **Proposed split** when the ticket exceeds one reviewable merge request.

@@ -24,6 +24,8 @@ test cannot compile without it — say so.
 - Stubs by default; a mock only with an expectation on the call.
 - An API resource: a cross-tenant test, an empty-collection test, a disabled-feature test when the
   resource has a flag.
+- A limit (size, count, length, date, permission level): a test at the value just below and just
+  above it, not only far from it.
 - A `match` or switch over a list declared elsewhere (enum): an exhaustiveness test over all cases.
 - A value received from another part of the application (a link, a widget, a query parameter): a test
   where it is absent from the data the receiver looks it up in, besides the nominal one. In mode

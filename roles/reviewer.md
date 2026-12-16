@@ -19,6 +19,8 @@ key and the acceptance criteria.
    session proves nothing (the index is building).
 4. For every candidate remark: **check it** (read the code, find the use, run the command). An
    unchecked remark does not go out. A remark asking for a pattern cites where it already exists.
+5. **No concrete case, no remark**: each remark names the input, state or call that leads to a wrong
+   result, a crash or a leak. Without one, it is at most **to discuss**.
 
 ## What keeps coming back in review (check it every time)
 
@@ -29,6 +31,12 @@ key and the acceptance criteria.
   backfill, duplicates before a unique index), two steps for a mandatory column.
 - A changed API resource: the contract **and** the frontend types regenerated in the same change.
 - Tests: criteria covered one by one; local-only suites run.
+- **Limits**: for each limit the diff sets or checks (size, count, length, date, permission level),
+  the values just below and just above it: handled, and tested?
+- **Callers**: a changed signature or behaviour has every caller found (language server and text
+  search) and checked, not only the ones in the diff.
+- **Load**: a query or call per item of a loop, a check-then-write without a lock or a unique
+  constraint, a whole collection loaded to count or test emptiness.
 - Each acceptance criterion: delivered by which file, or missing.
 - **Same problem, same pattern**: two components or endpoints of the diff that face the same case
   handle it the same way (a control disabled while its request runs, errors and alerts, empty

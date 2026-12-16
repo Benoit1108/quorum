@@ -73,6 +73,9 @@ files; ux and a11y for screens). Verdict `ready`.
   that imposes a heavy solution and propose the simpler one with its consequence (store a token's
   hash and look it up, rather than a constant-time comparison loop). Say when the criteria would
   cost more tests than the feature deserves.
+- **Review focus**: up to five kinds of input the criteria imply but none tests: a limit and its
+  neighbours, an absent or empty value, another tenant's data, two concurrent changes, a value one
+  side sends and the other may not have. Each becomes a criterion or is named out of scope.
 - **Points still open**: if one remains, say it first — development must not start. Verdict
   `open-questions`.
 - **Proposed split** when the ticket exceeds one reviewable merge request.
@@ -114,6 +117,18 @@ exist: they carry the project's own rules and override the general ones below wh
 - Commands come from the configuration by key (`checks.<zone>.test`, `.lint`, `.types`,
   `.integration`); a check listed in `checks.<zone>.localOnly` is not run by the CI: say whether you
   ran it, with its paths, or why it does not apply.
+
+**Reasons that are not reasons.** When one of these crosses your mind, do what the right column says:
+
+| You think | You do |
+| --- | --- |
+| "Too small to need a test, a check, a proof" | The criteria and the checks decide, not the size of the change |
+| "It fails for an unrelated reason" | Show it failing the same way on the base, with the output |
+| "It passed earlier" | Run it now and cite the count |
+| "This check is flaky" | Run it twice, report both outputs |
+| "The test, or the remark, is wrong" | An open question with the proof; never a workaround |
+| "Green on the first run, good" | A new test green before the fix proves nothing: show it red first |
+| "Close enough to say done" | Done means every check run, its output in your report |
 
 ## Your report
 
