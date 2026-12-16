@@ -9,7 +9,8 @@
   Notification                Claude waits for you in an attached session: desktop notification
                               titled by the kind of wait, with a button opening a background session;
                               for a ticket of an epic, a `waiting` event in its journal too.
-  SessionStart                copy the pack's path-scoped rules into the repository (scripts/rules_sync.py).
+  SessionStart                copy the pack's path-scoped rules into the repository (scripts/rules_sync.py);
+                              after a compaction or a resume, give the lead its ticket's state back.
 Silent outside a configured project; never blocks the session on its own failure.
 """
 import json
@@ -50,21 +51,51 @@ def wait_in_journal(archive, key: str, message: str) -> None:
     archive.event(key, subject["phase"], "lead", "waiting", note, auto=True)
 
 
-def setup() -> None:
+def setup() -> str | None:
     """First session start without PyYAML or jsonschema: install them in quorum's own folder."""
     import pylib
     if not pylib.missing():
-        return
+        return None
     error = pylib.install()
-    message = (f"quorum installed its Python libraries in {pylib.PYLIB}." if not error else
-               f"quorum could not install PyYAML and jsonschema ({error}). Run: "
-               f"python3 -m pip install --target {pylib.PYLIB} pyyaml jsonschema")
-    print(json.dumps({"systemMessage": message}))
+    return (f"quorum installed its Python libraries in {pylib.PYLIB}." if not error else
+            f"quorum could not install PyYAML and jsonschema ({error}). Run: "
+            f"python3 -m pip install --target {pylib.PYLIB} pyyaml jsonschema")
 
 
-def handle(payload: dict) -> None:
-    if payload.get("hook_event_name") == "SessionStart":
-        setup()
+RESUME_EVENTS = 8
+
+
+def resume_context(archive, key: str) -> str:
+    """What a lead that lost its context (compaction, resume) needs to go on without redoing work:
+    the ticket's phase, its last events and its failing checks, and where the truth is."""
+    subject = archive.load(key)
+    lines = []
+    journal_file = archive.dir(key) / "journal.jsonl"
+    if journal_file.is_file():
+        for raw in journal_file.read_text().splitlines()[-RESUME_EVENTS:]:
+            try:
+                e = json.loads(raw)
+            except ValueError:
+                continue
+            verdict = f" [{e['verdict']}]" if e.get("verdict") else ""
+            lines.append(f"- {e.get('ts', '')[:16]} {e.get('phase')} · {e.get('who')} {e.get('state')}{verdict}: {e.get('note', '')}")
+    failing = [f"- {label}: {c.get('value')}" for label, c in (subject.get("checks") or {}).items() if not c.get("ok")]
+    parts = [f"quorum: this session leads ticket {key} ({subject.get('title') or 'no title'}), "
+             f"phase {subject.get('phase')}, status {subject.get('status')}.",
+             "Your context was compacted or resumed: trust the archive and `git log`, not your memory. Before "
+             f"acting, run `archive.py show {key}` and read its journal; never re-dispatch a role whose `done` "
+             "is already journaled, and never redo a checkpoint the user already answered."]
+    if lines:
+        parts.append("Last events:\n" + "\n".join(lines))
+    if failing:
+        parts.append("Failing checks:\n" + "\n".join(failing))
+    return "\n\n".join(parts)
+
+
+def handle(payload: dict) -> dict | None:
+    """The hook's JSON answer, if any."""
+    message = setup() if payload.get("hook_event_name") == "SessionStart" else None
+    answer = {"systemMessage": message} if message else None
     import journal
     import notify
     from archive import Archive
@@ -73,7 +104,7 @@ def handle(payload: dict) -> None:
     try:
         config = load(Path(payload.get("cwd") or "."))
     except ConfigError:
-        return
+        return answer
     archive = Archive(config.archive)
     event = payload.get("hook_event_name")
     if event == "SessionStart":
@@ -88,7 +119,13 @@ def handle(payload: dict) -> None:
             pointer.parent.mkdir(parents=True, exist_ok=True)
             pointer.with_name(pointer.name + ".panel.json").write_text(
                 json.dumps({"colors": config.get("panel.colors", {}) or {}, "spinner": config.get("panel.spinner", True) is not False}))
-        return
+            link = journal.session_file(config.archive, session)
+            key = link.read_text().strip() if link.is_file() else ""
+            if key and payload.get("source") in ("compact", "resume") and archive.dir(key).is_dir():
+                answer = answer or {}
+                answer["hookSpecificOutput"] = {"hookEventName": "SessionStart",
+                                                "additionalContext": resume_context(archive, key)}
+        return answer
     session = payload.get("session_id") or ""
     if not session:
         return
@@ -151,7 +188,9 @@ def handle(payload: dict) -> None:
 
 def main() -> int:
     try:
-        handle(json.load(sys.stdin))
+        answer = handle(json.load(sys.stdin))
+        if answer:
+            print(json.dumps(answer))
     except Exception as error:  # noqa: BLE001 — journaling must never stop the session
         print(f"quorum session hook: {error}", file=sys.stderr)
     return 0

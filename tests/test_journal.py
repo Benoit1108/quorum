@@ -128,6 +128,27 @@ class SessionHookTest(unittest.TestCase):
         self.assertFalse((self.archive_dir / "sessions" / "s1").exists())
         self.assertTrue((self.pointers / "s1").exists())  # the panel keeps showing the shipped ticket
 
+    def test_after_a_compaction_the_lead_gets_its_ticket_back(self):
+        base = {"session_id": "s5", "cwd": self.tmp.name}
+        self.run_hook({**base, "hook_event_name": "PostToolUse",
+                       "tool_input": {"command": 'python3 "$Q/archive.py" event ACME-7 dev lead start "dev: tester first"'}})
+        Archive(self.archive_dir).event("ACME-7", "dev", "lead", "start", "dev: tester first")
+        Archive(self.archive_dir).check("ACME-7", "unit orders", "3 failed", False)
+
+        def start(source):
+            out = subprocess.run([sys.executable, str(ROOT / "hooks" / "session.py")], text=True, check=True,
+                                 input=json.dumps({**base, "hook_event_name": "SessionStart", "source": source}),
+                                 capture_output=True, env={"QUORUM_CONFIG": str(self.config), "PATH": "/usr/bin:/bin"}).stdout
+            return json.loads(out) if out.strip() else {}
+
+        context = start("compact")["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("leads ticket ACME-7", context)
+        self.assertIn("phase dev", context)
+        self.assertIn("dev: tester first", context)
+        self.assertIn("unit orders: 3 failed", context)
+        self.assertIn("archive.py show ACME-7", context)
+        self.assertNotIn("hookSpecificOutput", start("startup"))
+
     def test_recording_a_child_ticket_keeps_the_epic_session_on_the_epic(self):
         base = {"session_id": "s4", "cwd": self.tmp.name, "hook_event_name": "PostToolUse"}
         self.run_hook({**base, "tool_input": {"command": 'python3 "$Q/archive.py" new ACME-1 --kind epic --if-missing'}})
